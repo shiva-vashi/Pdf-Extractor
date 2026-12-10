@@ -1,6 +1,7 @@
 """Command line for the PDF text extractor.
 
 Usage:
+    python main.py                               # every *.pdf in input_dir (config.local.json / config.json)
     python main.py book.pdf                      # one book, output in config.json's output_dir
     python main.py "D:\\Books" --out D:\\Out      # every *.pdf in a folder (not recursive)
     python main.py book.pdf --book-id gita-bhashya
@@ -31,7 +32,8 @@ OK, FAILED, USAGE = 0, 1, 2
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Extract the text layer of PDF books, one JSON file per page.")
-    parser.add_argument("paths", nargs="+", metavar="PATH", help="A PDF file, or a folder of PDFs")
+    parser.add_argument("paths", nargs="*", metavar="PATH",
+                        help="A PDF file, or a folder of PDFs (default: input_dir in the config)")
     parser.add_argument("--out", metavar="DIR", help="Output folder (default: output_dir in config.json)")
     parser.add_argument("--log-dir", metavar="DIR", help="Log folder (default: log_dir in config.json)")
     parser.add_argument("--config", metavar="FILE", help="Config file to use instead of config.json")
@@ -56,6 +58,15 @@ def collect_pdfs(paths: list[str]) -> list[Path]:
         else:
             raise PdfError(f"no such file or folder: {raw}")
     return pdfs
+
+
+def input_paths(args: argparse.Namespace, settings: Settings) -> list[str]:
+    """The paths named on the command line, or else the configured input_dir."""
+    if args.paths:
+        return list(args.paths)
+    if settings.input_dir is None:
+        raise PdfError("name a PDF or folder, or set input_dir in config.local.json")
+    return [str(settings.input_dir)]
 
 
 def apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
@@ -95,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
 def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
     try:
         chooser = build_chooser(settings.llm)
-        pdfs = collect_pdfs(args.paths)
+        pdfs = collect_pdfs(input_paths(args, settings))
     except (ConfigError, PdfError) as exc:
         ctx.error("run.usage", str(exc))
         return USAGE

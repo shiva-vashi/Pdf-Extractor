@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import config
 import main as cli
 from core.exceptions import LlmError, PdfError
 from support import FakeChooser, FakeExtractor, long_text
@@ -23,7 +24,7 @@ class CliTests(unittest.TestCase):
         (self.books / "notes.txt").write_text("not a pdf", encoding="utf-8")
         self.config = self.root / "config.json"
         self.config.write_text(json.dumps({
-            "output_dir": "out", "log_dir": "logs", "min_text_chars": 20,
+            "input_dir": None, "output_dir": "out", "log_dir": "logs", "min_text_chars": 20,
             "extractors": {"enabled": ["pymupdf", "pdfplumber"]},
             "scoring": {"weights": {"script_validity": 0.4, "completeness": 0.3, "agreement": 0.3},
                         "conflict_threshold": 0.95},
@@ -43,7 +44,10 @@ class CliTests(unittest.TestCase):
     def run_cli(self, *args: str, extractors: list | None = None) -> int:  # type: ignore[type-arg]
         argv = [*args, "--config", str(self.config), "--out", str(self.root / "out"),
                 "--log-dir", str(self.root / "logs"), "-q"]
-        with mock.patch.object(cli, "build_extractors", return_value=extractors or self.fakes()),                 mock.patch.object(cli, "_report"):
+        # config.local.json is read from config.ROOT; point it at the temp folder so the developer's own file
+        # (for example its input_dir) never leaks into a test.
+        with mock.patch.object(config, "ROOT", self.root), \
+                mock.patch.object(cli, "build_extractors", return_value=extractors or self.fakes()),                 mock.patch.object(cli, "_report"):
             return cli.main(argv)
 
     def test_single_pdf_writes_pages_and_exits_zero(self) -> None:
@@ -121,9 +125,25 @@ class CliTests(unittest.TestCase):
             code = self.run_cli(str(self.books / "one.pdf"), "--llm", extractors=extractors)
         self.assertEqual(code, cli.OK)
 
-    def test_build_parser_requires_a_path(self) -> None:
-        with self.assertRaises(SystemExit):
-            cli.build_parser().parse_args([])
+    def test_no_path_and_no_input_dir_is_a_usage_error(self) -> None:
+        self.assertEqual(self.run_cli(), cli.USAGE)
+
+    def test_no_path_uses_input_dir_from_config_local(self) -> None:
+        (self.root / "config.local.json").write_text(json.dumps({"input_dir": str(self.books)}), encoding="utf-8")
+        self.assertEqual(self.run_cli(), cli.OK)
+        self.assertTrue((self.root / "out" / "one" / "page-0001.json").exists())
+        self.assertTrue((self.root / "out" / "two" / "page-0001.json").exists())
+
+    def test_named_path_wins_over_input_dir(self) -> None:
+        (self.root / "config.local.json").write_text(json.dumps({"input_dir": str(self.books)}), encoding="utf-8")
+        self.assertEqual(self.run_cli(str(self.books / "one.pdf")), cli.OK)
+        self.assertTrue((self.root / "out" / "one").exists())
+        self.assertFalse((self.root / "out" / "two").exists())
+
+    def test_missing_input_dir_is_a_usage_error(self) -> None:
+        (self.root / "config.local.json").write_text(json.dumps({"input_dir": str(self.root / "nope")}),
+                                                     encoding="utf-8")
+        self.assertEqual(self.run_cli(), cli.USAGE)
 
     def test_collect_pdfs_is_sorted_and_non_recursive(self) -> None:
         nested = self.books / "sub"

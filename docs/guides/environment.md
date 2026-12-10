@@ -9,7 +9,7 @@ manual setup to repeat.
 ## Run the app
 
 ```powershell
-.\run.ps1 PATH [PATH ...] [main.py options]
+.\run.ps1 [PATH ...] [main.py options]   # no PATH: the PDFs in input_dir
 ```
 
 From cmd, a `.bat` file or Task Scheduler, use `run.bat` with the same arguments. It starts `run.ps1` with pwsh

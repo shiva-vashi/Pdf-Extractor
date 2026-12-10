@@ -18,6 +18,7 @@ Phase 1 covers the embedded text layer only. Pages without one are flagged and t
 environment on first use and reinstalls packages only when `requirements.txt` changes, so use it for every run:
 
 ```powershell
+.\run.ps1                                          # every PDF in input_dir (set in config.local.json)
 .\run.ps1 "D:\Books\gita.pdf" --out D:\Books\extracted
 .\run.ps1 "D:\Books" --llm                         # a folder of PDFs, with the Ollama chooser on
 ```

@@ -39,6 +39,24 @@ class SettingsLoadTests(unittest.TestCase):
         self.assertTrue(s.llm.enabled)
         self.assertEqual(s.llm.model, "qwen3:14b")  # untouched keys keep their values
 
+    def test_input_dir_is_none_in_the_committed_config(self) -> None:
+        self.write("config.json", base_config())
+        self.assertIsNone(Settings.load(root=self.root).input_dir)
+
+    def test_input_dir_from_local_file_resolves_like_other_paths(self) -> None:
+        self.write("config.json", base_config())
+        self.write("config.local.json", {"input_dir": "pdfs"})
+        self.assertEqual(Settings.load(root=self.root).input_dir, self.root / "pdfs")
+        self.write("config.local.json", {"input_dir": str(self.root / "abs")})
+        self.assertEqual(Settings.load(root=self.root).input_dir, self.root / "abs")
+
+    def test_input_dir_must_be_a_path_or_null(self) -> None:
+        data = base_config()
+        data["input_dir"] = 5
+        self.write("config.json", data)
+        with self.assertRaisesRegex(ConfigError, "input_dir"):
+            Settings.load(root=self.root)
+
     def test_relative_paths_resolve_against_the_project_root(self) -> None:
         self.write("config.json", base_config())
         s = Settings.load(root=self.root)

@@ -50,6 +50,7 @@ class FakeChooser:
 def settings_for(root: Path, **overrides: Any) -> Settings:
     """Settings with output and logs under `root`. `overrides` replaces top-level keys of the config dict."""
     data: dict[str, Any] = {
+        "input_dir": None,
         "output_dir": "out",
         "log_dir": "logs",
         "min_text_chars": 20,

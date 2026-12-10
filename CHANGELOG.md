@@ -12,6 +12,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
+- `input_dir` setting: the folder of PDFs to read when the command line names none, so `.\run.ps1` with no
+  path processes every PDF in it. `null` in `config.json`; set it per machine in `config.local.json`. A path
+  given on the command line still wins. No path and no `input_dir` is a usage error (exit code 2).
 - `SECURITY.md` (private reporting through GitHub security advisories), bug and feature issue forms with
   blank issues turned off, and an OpenSSF Scorecard workflow (`scorecard.yml`, weekly and on pushes to `main`,
   results in code scanning). README shows build, Scorecard and license badges.

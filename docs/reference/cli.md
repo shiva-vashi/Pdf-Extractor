@@ -6,13 +6,13 @@ Run it through `.\run.ps1` or `run.bat`, which take the same arguments and use t
 ([Environment and running](../guides/environment.md)).
 
 ```text
-python main.py PATH [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id ID]
+python main.py [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id ID]
                     [--llm | --no-llm] [-v] [-q]
 ```
 
 | Argument | Meaning |
 |---|---|
-| `PATH` | A PDF file, or a folder: every `*.pdf` directly in it (not recursive), sorted by name. |
+| `PATH` | A PDF file, or a folder: every `*.pdf` directly in it (not recursive), sorted by name. Optional: with no `PATH`, the run reads `input_dir` from the config ([Configuration](configuration.md)). A `PATH` on the command line always wins. |
 | `--out DIR` | Output folder. Default: `output_dir` in config. |
 | `--log-dir DIR` | Log folder. Default: `log_dir` in config. |
 | `--config FILE` | A config file to use instead of `config.json`. `config.local.json` is still read from the project root. |
@@ -27,7 +27,7 @@ python main.py PATH [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--bo
 |---|---|
 | 0 | Every page of every book was written. |
 | 1 | At least one book couldn't be read, or at least one page failed. The rest still ran. |
-| 2 | Usage or configuration error: bad config, no PDFs found, a missing path, or `--book-id` with several PDFs. Nothing was processed. |
+| 2 | Usage or configuration error: bad config, no PDFs found, a missing path, no `PATH` and no `input_dir`, or `--book-id` with several PDFs. Nothing was processed. |
 
 The console prints one summary line per book, for example
 `gita: 120 pages, 118 with text, 2 without text layer (OCR deferred), 0 failed -> output\books\gita`.

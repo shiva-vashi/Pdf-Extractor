@@ -1,12 +1,13 @@
 # Configuration
 
-> [Docs](../INDEX.md) › Reference › Configuration · Last updated: 2026-12-09
+> [Docs](../INDEX.md) › Reference › Configuration · Last updated: 2026-12-10
 
 `config.json` holds the defaults and is committed. `config.local.json` (gitignored) holds machine paths and is read on
 top of it: it may override any key, one at a time. Every key in `config.json` is required.
 
 ```json
 {
+  "input_dir": null,
   "output_dir": "output/books",
   "log_dir": "logs",
   "min_text_chars": 20,
@@ -28,6 +29,7 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
 
 | Key | Meaning |
 |---|---|
+| `input_dir` | The folder of PDFs to read when the command line names none (every `*.pdf` directly in it). `null` in `config.json`, so set it in `config.local.json`. Relative paths are relative to the project root. |
 | `output_dir` | Where page JSON goes, one folder per book. Relative paths are relative to the project root. The folder is gitignored. |
 | `log_dir` | Where `automation.log` and `events.jsonl` go. |
 | `min_text_chars` | A page with fewer non-whitespace characters than this has no text layer. |
@@ -46,6 +48,7 @@ Invalid values stop the run with exit code 2 and a message naming the key.
 
 ```json
 {
+  "input_dir": "D:/Books/pdfs",
   "output_dir": "D:/Books/extracted/books",
   "log_dir": "D:/Books/extracted/logs"
 }

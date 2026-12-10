@@ -41,6 +41,7 @@ class LlmSettings:
 
 @dataclass(frozen=True)
 class Settings:
+    input_dir: Path | None  # PDFs to read when the command line names none; None means paths are required
     output_dir: Path
     log_dir: Path
     min_text_chars: int
@@ -65,7 +66,7 @@ class Settings:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
-        required = ("output_dir", "log_dir", "min_text_chars", "extractors", "scoring", "llm")
+        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "extractors", "scoring", "llm")
         missing = [k for k in required if k not in data]
         if missing:
             raise ConfigError(f"config is missing: {', '.join(missing)}")
@@ -78,6 +79,7 @@ class Settings:
             raise ConfigError("min_text_chars must be a whole number, 0 or more")
 
         return cls(
+            input_dir=_optional_path(data["input_dir"], base),
             output_dir=_path(data["output_dir"], base),
             log_dir=_path(data["log_dir"], base),
             min_text_chars=min_chars,
@@ -103,6 +105,15 @@ def _path(value: Any, base: Path) -> Path:
         raise ConfigError("output_dir and log_dir must be non-empty paths")
     path = Path(os.path.expandvars(value))
     return path if path.is_absolute() else base / path
+
+
+def _optional_path(value: Any, base: Path) -> Path | None:
+    """input_dir: null (or an empty string) for none, otherwise a path like output_dir."""
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise ConfigError("input_dir must be a path or null")
+    return _path(value, base)
 
 
 def _extractor_names(value: Any) -> tuple[str, ...]:
