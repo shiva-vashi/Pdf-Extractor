@@ -1,0 +1,137 @@
+import json
+import logging
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import main as cli
+from core.exceptions import LlmError, PdfError
+from support import FakeChooser, FakeExtractor, long_text
+
+CLEAN = long_text()
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.books = self.root / "books"
+        self.books.mkdir()
+        (self.books / "one.pdf").write_bytes(b"%PDF-fake")
+        (self.books / "two.pdf").write_bytes(b"%PDF-fake")
+        (self.books / "notes.txt").write_text("not a pdf", encoding="utf-8")
+        self.config = self.root / "config.json"
+        self.config.write_text(json.dumps({
+            "output_dir": "out", "log_dir": "logs", "min_text_chars": 20,
+            "extractors": {"enabled": ["pymupdf", "pdfplumber"]},
+            "scoring": {"weights": {"script_validity": 0.4, "completeness": 0.3, "agreement": 0.3},
+                        "conflict_threshold": 0.95},
+            "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
+                    "model": "m", "timeout_seconds": 5, "only_on_conflict": True},
+        }), encoding="utf-8")
+
+    def tearDown(self) -> None:
+        for handler in list(logging.getLogger("pdf_extractor").handlers):
+            logging.getLogger("pdf_extractor").removeHandler(handler)
+            handler.close()
+        self._tmp.cleanup()
+
+    def fakes(self) -> list[FakeExtractor]:
+        return [FakeExtractor("pymupdf", [CLEAN]), FakeExtractor("pdfplumber", [CLEAN])]
+
+    def run_cli(self, *args: str, extractors: list | None = None) -> int:  # type: ignore[type-arg]
+        argv = [*args, "--config", str(self.config), "--out", str(self.root / "out"),
+                "--log-dir", str(self.root / "logs"), "-q"]
+        with mock.patch.object(cli, "build_extractors", return_value=extractors or self.fakes()),                 mock.patch.object(cli, "_report"):
+            return cli.main(argv)
+
+    def test_single_pdf_writes_pages_and_exits_zero(self) -> None:
+        code = self.run_cli(str(self.books / "one.pdf"))
+        self.assertEqual(code, cli.OK)
+        self.assertTrue((self.root / "out" / "one" / "page-0001.json").exists())
+        self.assertTrue((self.root / "out" / "one" / "manifest.json").exists())
+        self.assertTrue((self.root / "logs" / "automation.log").exists())
+        self.assertTrue((self.root / "logs" / "events.jsonl").exists())
+
+    def test_folder_processes_only_pdfs_in_it(self) -> None:
+        code = self.run_cli(str(self.books))
+        self.assertEqual(code, cli.OK)
+        self.assertTrue((self.root / "out" / "one").is_dir())
+        self.assertTrue((self.root / "out" / "two").is_dir())
+        self.assertFalse((self.root / "out" / "notes").exists())
+
+    def test_book_id_flag_renames_the_book_folder(self) -> None:
+        code = self.run_cli(str(self.books / "one.pdf"), "--book-id", "gita")
+        self.assertEqual(code, cli.OK)
+        self.assertTrue((self.root / "out" / "gita" / "page-0001.json").exists())
+
+    def test_book_id_with_several_pdfs_is_a_usage_error(self) -> None:
+        self.assertEqual(self.run_cli(str(self.books), "--book-id", "x"), cli.USAGE)
+
+    def test_missing_path_is_a_usage_error(self) -> None:
+        self.assertEqual(self.run_cli(str(self.root / "nope.pdf")), cli.USAGE)
+
+    def test_folder_without_pdfs_is_a_usage_error(self) -> None:
+        empty = self.root / "empty"
+        empty.mkdir()
+        self.assertEqual(self.run_cli(str(empty)), cli.USAGE)
+
+    def test_bad_config_is_a_usage_error(self) -> None:
+        self.config.write_text("{}", encoding="utf-8")
+        self.assertEqual(self.run_cli(str(self.books / "one.pdf")), cli.USAGE)
+
+    def test_unreadable_book_fails_the_run(self) -> None:
+        broken = [FakeExtractor("pymupdf", error=PdfError("bad")),
+                  FakeExtractor("pdfplumber", error=PdfError("bad"))]
+        code = self.run_cli(str(self.books / "one.pdf"), extractors=broken)
+        self.assertEqual(code, cli.FAILED)
+
+    def test_llm_flag_enables_the_chooser(self) -> None:
+        with mock.patch.object(cli, "build_chooser", return_value=None) as builder:
+            self.run_cli(str(self.books / "one.pdf"), "--llm")
+        self.assertTrue(builder.call_args.args[0].enabled)
+
+    def test_no_llm_flag_disables_it_even_when_config_enables_it(self) -> None:
+        data = json.loads(self.config.read_text("utf-8"))
+        data["llm"]["enabled"] = True
+        self.config.write_text(json.dumps(data), encoding="utf-8")
+        with mock.patch.object(cli, "build_chooser", return_value=None) as builder:
+            self.run_cli(str(self.books / "one.pdf"), "--no-llm")
+        self.assertFalse(builder.call_args.args[0].enabled)
+
+    def test_llm_flags_are_mutually_exclusive(self) -> None:
+        with self.assertRaises(SystemExit):
+            cli.main([str(self.books), "--llm", "--no-llm"])
+
+    def test_chooser_is_used_when_enabled(self) -> None:
+        chooser = FakeChooser(answer="pdfplumber")
+        extractors = [FakeExtractor("pymupdf", [CLEAN]), FakeExtractor("pdfplumber", [long_text("Other. ")])]
+        with mock.patch.object(cli, "build_chooser", return_value=chooser):
+            code = self.run_cli(str(self.books / "one.pdf"), "--llm", extractors=extractors)
+        self.assertEqual(code, cli.OK)
+        self.assertEqual(len(chooser.asked_with), 1)
+        page = json.loads((self.root / "out" / "one" / "page-0001.json").read_text("utf-8"))
+        self.assertEqual(page["method"], "llm")
+
+    def test_llm_failure_still_completes_the_run(self) -> None:
+        chooser = FakeChooser(error=LlmError("down"))
+        extractors = [FakeExtractor("pymupdf", [CLEAN]), FakeExtractor("pdfplumber", [long_text("Other. ")])]
+        with mock.patch.object(cli, "build_chooser", return_value=chooser):
+            code = self.run_cli(str(self.books / "one.pdf"), "--llm", extractors=extractors)
+        self.assertEqual(code, cli.OK)
+
+    def test_build_parser_requires_a_path(self) -> None:
+        with self.assertRaises(SystemExit):
+            cli.build_parser().parse_args([])
+
+    def test_collect_pdfs_is_sorted_and_non_recursive(self) -> None:
+        nested = self.books / "sub"
+        nested.mkdir()
+        (nested / "deep.pdf").write_bytes(b"x")
+        names = [p.name for p in cli.collect_pdfs([str(self.books)])]
+        self.assertEqual(names, ["one.pdf", "two.pdf"])
+
+
+if __name__ == "__main__":
+    unittest.main()

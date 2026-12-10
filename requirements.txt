@@ -1,0 +1,6 @@
+# Runtime dependencies. Version floors only; install with: pip install -r requirements.txt
+# Phase 1 is the text layer only, so no OCR packages. The LLM chooser (Ollama) needs no package: it calls the
+# local HTTP API with the standard library.
+pymupdf>=1.24
+pdfplumber>=0.11
+pypdf>=5.0

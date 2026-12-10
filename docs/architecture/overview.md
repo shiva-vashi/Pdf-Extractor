@@ -1,0 +1,36 @@
+# Architecture overview
+
+> [Docs](../INDEX.md) › Architecture · Last updated: 2026-12-09
+
+```text
+main.py            CLI: arguments, logging setup, run loop, exit codes
+config.py          config.json + config.local.json, validated into Settings
+pipeline.py        per book: run extractors, decide each page, write files
+extractors/        pymupdf, pdfplumber, pypdf (lazy imports) and the registry
+scoring/           normalize.py, score.py (components, winner, pairwise agreement)
+llm/               ollama.py (HTTP, stdlib only), __init__.py (factory, fallback)
+output.py          page and manifest paths and writes
+core/              events.py (LogContext, ECS JSON), types.py, protocols.py, exceptions.py
+utilities/files.py safe names, JSON read, atomic JSON write
+```
+
+## Flow
+
+1. `main.py` loads settings, configures logging, and collects PDFs.
+2. For each book, `pipeline.process_book` runs every extractor over the whole PDF. Extractors that fail are logged
+   and skipped. If none succeeds, the book fails.
+3. For each page: normalize, score, check the text layer, check for a conflict, optionally ask the LLM, and write
+   `page-NNNN.json`.
+4. The manifest is written, and the book summary is logged and printed.
+
+## Seams
+
+- `core.protocols.Extractor`: anything with a `name` and `extract_pages(pdf_path)`. Tests use fakes.
+- `core.protocols.LlmChooser`: any provider that returns a candidate ID. Ollama is the only one built.
+
+## Decisions
+
+- The LLM only picks an ID. It never writes text.
+- Extractors are imported lazily, so the tests and the CLI's argument handling work without the PDF libraries.
+- No LLM client package: Ollama is called over HTTP with the standard library.
+- Page files are written atomically (temporary file, then rename).

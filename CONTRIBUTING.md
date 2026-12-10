@@ -1,0 +1,29 @@
+# Contributing
+
+> Last updated: 2026-12-10
+
+## Branches
+
+| Branch | Purpose | How changes arrive |
+|---|---|---|
+| `stage` | Integration. Everything is tested here first. | Pull request from a feature branch |
+| `main` | Released code. | Pull request from `stage` only |
+
+Both branches are protected by repository rulesets: no direct pushes, no force pushes, no deletion, a pull
+request with one approving review (stale approvals dismissed, conversations resolved) and a passing
+`Test (Python 3.11)` check that is up to date with the target branch.
+
+## Before opening a pull request
+
+```powershell
+.\scripts\setup-env.ps1 -Dev
+.\.venv\Scripts\python -m ruff check .
+.\.venv\Scripts\python -m mypy
+.\.venv\Scripts\python -m pytest tests
+```
+
+Update `CHANGELOG.md` and the doc page for any behavior you change, and bump that page's `Last updated` date.
+
+## License
+
+By contributing you agree that your contributions are licensed under the [MIT License](LICENSE).

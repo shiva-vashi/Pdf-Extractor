@@ -1,0 +1,37 @@
+"""Where the results go: one JSON file per page, and a manifest per book.
+
+    <output_dir>/<book_id>/page-0001.json
+    <output_dir>/<book_id>/manifest.json
+
+The format is documented in docs/reference/output-format.md.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from core.types import PageResult
+from utilities.files import write_json
+
+MANIFEST_FILE = "manifest.json"
+
+
+def book_dir(output_dir: Path, book_id: str) -> Path:
+    return output_dir / book_id
+
+
+def page_path(output_dir: Path, book_id: str, page: int) -> Path:
+    return book_dir(output_dir, book_id) / f"page-{page:04d}.json"
+
+
+def write_page(output_dir: Path, result: PageResult) -> Path:
+    path = page_path(output_dir, result.book_id, result.page)
+    write_json(path, result.to_dict())
+    return path
+
+
+def write_manifest(output_dir: Path, book_id: str, data: dict[str, Any]) -> Path:
+    path = book_dir(output_dir, book_id) / MANIFEST_FILE
+    write_json(path, data)
+    return path

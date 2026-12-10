@@ -1,0 +1,33 @@
+# CLI
+
+> [Docs](../INDEX.md) › Reference › CLI · Last updated: 2026-12-10
+
+Run it through `.\run.ps1` or `run.bat`, which take the same arguments and use the project's `.venv`
+([Environment and running](../guides/environment.md)).
+
+```text
+python main.py PATH [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id ID]
+                    [--llm | --no-llm] [-v] [-q]
+```
+
+| Argument | Meaning |
+|---|---|
+| `PATH` | A PDF file, or a folder: every `*.pdf` directly in it (not recursive), sorted by name. |
+| `--out DIR` | Output folder. Default: `output_dir` in config. |
+| `--log-dir DIR` | Log folder. Default: `log_dir` in config. |
+| `--config FILE` | A config file to use instead of `config.json`. `config.local.json` is still read from the project root. |
+| `--book-id ID` | Folder name for the book. Only for exactly one PDF. Default: the file name without extension, spaces as `_`. |
+| `--llm` / `--no-llm` | Turn the LLM chooser on or off for this run, overriding `llm.enabled`. |
+| `-v` | Debug messages on the console. The log files always get everything. |
+| `-q` | The console shows only warnings and errors. |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Every page of every book was written. |
+| 1 | At least one book couldn't be read, or at least one page failed. The rest still ran. |
+| 2 | Usage or configuration error: bad config, no PDFs found, a missing path, or `--book-id` with several PDFs. Nothing was processed. |
+
+The console prints one summary line per book, for example
+`gita: 120 pages, 118 with text, 2 without text layer (OCR deferred), 0 failed -> output\books\gita`.

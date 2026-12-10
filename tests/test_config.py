@@ -1,0 +1,145 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from config import Settings
+from core.exceptions import ConfigError
+
+
+def base_config() -> dict:  # type: ignore[type-arg]
+    return json.loads(Path(__file__).resolve().parents[1].joinpath("config.json").read_text("utf-8"))
+
+
+class SettingsLoadTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write(self, name: str, data: dict) -> None:  # type: ignore[type-arg]
+        (self.root / name).write_text(json.dumps(data), encoding="utf-8")
+
+    def test_committed_config_loads_with_llm_off(self) -> None:
+        self.write("config.json", base_config())
+        s = Settings.load(root=self.root)
+        self.assertFalse(s.llm.enabled)
+        self.assertEqual(s.llm.provider, "ollama")
+        self.assertEqual(s.extractors, ("pymupdf", "pdfplumber", "pypdf"))
+        self.assertEqual(s.output_dir, self.root / "output" / "books")
+        self.assertAlmostEqual(sum(s.scoring.weights.values()), 1.0)
+
+    def test_local_file_overrides_single_keys(self) -> None:
+        self.write("config.json", base_config())
+        self.write("config.local.json", {"output_dir": str(self.root / "elsewhere"), "llm": {"enabled": True}})
+        s = Settings.load(root=self.root)
+        self.assertEqual(s.output_dir, self.root / "elsewhere")
+        self.assertTrue(s.llm.enabled)
+        self.assertEqual(s.llm.model, "qwen3:14b")  # untouched keys keep their values
+
+    def test_relative_paths_resolve_against_the_project_root(self) -> None:
+        self.write("config.json", base_config())
+        s = Settings.load(root=self.root)
+        self.assertEqual(s.log_dir, self.root / "logs")
+
+    def test_missing_config_file_is_a_config_error(self) -> None:
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_missing_key_is_named(self) -> None:
+        data = base_config()
+        del data["min_text_chars"]
+        self.write("config.json", data)
+        with self.assertRaisesRegex(ConfigError, "min_text_chars"):
+            Settings.load(root=self.root)
+
+    def test_unknown_extractor_is_rejected(self) -> None:
+        data = base_config()
+        data["extractors"]["enabled"] = ["pymupdf", "tesseract"]
+        self.write("config.json", data)
+        with self.assertRaisesRegex(ConfigError, "tesseract"):
+            Settings.load(root=self.root)
+
+    def test_duplicate_or_empty_extractor_list_is_rejected(self) -> None:
+        data = base_config()
+        data["extractors"]["enabled"] = ["pymupdf", "pymupdf"]
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+        data["extractors"]["enabled"] = []
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_weights_must_name_exactly_the_three_components(self) -> None:
+        data = base_config()
+        data["scoring"]["weights"] = {"script_validity": 1.0}
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_negative_or_all_zero_weights_are_rejected(self) -> None:
+        data = base_config()
+        data["scoring"]["weights"]["agreement"] = -0.1
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+        data["scoring"]["weights"] = {"script_validity": 0, "completeness": 0, "agreement": 0}
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_conflict_threshold_must_be_a_fraction(self) -> None:
+        data = base_config()
+        data["scoring"]["conflict_threshold"] = 1.5
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_llm_provider_must_be_ollama(self) -> None:
+        data = base_config()
+        data["llm"]["provider"] = "openai"
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_llm_flags_must_be_booleans(self) -> None:
+        data = base_config()
+        data["llm"]["enabled"] = "no"
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+        data = base_config()
+        data["llm"]["only_on_conflict"] = 1
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_timeout_and_min_chars_are_checked(self) -> None:
+        data = base_config()
+        data["llm"]["timeout_seconds"] = 0
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+        data = base_config()
+        data["min_text_chars"] = -1
+        self.write("config.json", data)
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_config_json_that_is_not_an_object_is_rejected(self) -> None:
+        (self.root / "config.json").write_text("[1, 2]", encoding="utf-8")
+        with self.assertRaises(ConfigError):
+            Settings.load(root=self.root)
+
+    def test_explicit_config_path_is_used(self) -> None:
+        other = self.root / "other.json"
+        other.write_text(json.dumps(base_config()), encoding="utf-8")
+        s = Settings.load(root=self.root, config_path=other)
+        self.assertEqual(s.min_text_chars, 20)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,24 @@
+{
+  "output_dir": "output/books",
+  "log_dir": "logs",
+  "min_text_chars": 20,
+  "extractors": {
+    "enabled": ["pymupdf", "pdfplumber", "pypdf"]
+  },
+  "scoring": {
+    "weights": {
+      "script_validity": 0.40,
+      "completeness": 0.30,
+      "agreement": 0.30
+    },
+    "conflict_threshold": 0.95
+  },
+  "llm": {
+    "enabled": false,
+    "provider": "ollama",
+    "host": "http://localhost:11434",
+    "model": "qwen3:14b",
+    "timeout_seconds": 120,
+    "only_on_conflict": true
+  }
+}

@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+logs/
+out/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Extracted page JSON (output/books/). outputs/ stays tracked: it holds the orchestrator records.
+output/books/
+
+# Machine-specific config (config.py reads it on top of config.json)
+config.local.json
+outputs/orchestrator/

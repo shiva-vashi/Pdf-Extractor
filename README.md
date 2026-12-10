@@ -1,0 +1,45 @@
+# Pdf Extractor
+
+Extracts the text layer of PDF books, one JSON file per page. Every enabled extractor reads each page, the
+candidates are normalized and scored, and the highest-scoring one wins. An optional local LLM (Ollama) can choose
+among the candidates; it never rewrites text.
+
+Phase 1 covers the embedded text layer only. Pages without one are flagged and their OCR is deferred.
+
+> Last updated: 2026-12-10
+
+## Quick start
+
+`run.ps1` (or `run.bat` from cmd or Task Scheduler) runs the app in the project's own `.venv`. It creates the
+environment on first use and reinstalls packages only when `requirements.txt` changes, so use it for every run:
+
+```powershell
+.\run.ps1 "D:\Books\gita.pdf" --out D:\Books\extracted
+.\run.ps1 "D:\Books" --llm                         # a folder of PDFs, with the Ollama chooser on
+```
+
+To prepare or repair the environment on its own, see [docs/guides/environment.md](docs/guides/environment.md):
+
+```powershell
+.\scripts\setup-env.ps1 -Dev                       # plus pytest, ruff, mypy
+.\.venv\Scripts\python -m unittest discover -s tests
+```
+
+Tests need no PDF libraries and no LLM server.
+
+## Documentation
+
+Start at [docs/INDEX.md](docs/INDEX.md). The scoring rules are in [docs/reference/scoring.md](docs/reference/scoring.md).
+
+## Contributing
+
+Work goes to `stage` through pull requests, and `stage` is promoted to `main`. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)

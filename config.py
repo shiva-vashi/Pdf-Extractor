@@ -1,0 +1,163 @@
+"""Settings for the extractor: config.json, with config.local.json (gitignored, machine paths) on top.
+
+Every key is required in config.json, so no value is hard-coded here. config.local.json may override any of
+them, one section or key at a time.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from core.exceptions import ConfigError
+from utilities.files import read_json
+
+ROOT = Path(__file__).resolve().parent
+CONFIG_FILE = "config.json"
+LOCAL_CONFIG_FILE = "config.local.json"
+
+KNOWN_EXTRACTORS = ("pymupdf", "pdfplumber", "pypdf")
+SCORE_COMPONENTS = ("script_validity", "completeness", "agreement")
+LLM_PROVIDERS = ("ollama",)
+
+
+@dataclass(frozen=True)
+class ScoringSettings:
+    weights: dict[str, float]
+    conflict_threshold: float
+
+
+@dataclass(frozen=True)
+class LlmSettings:
+    enabled: bool
+    provider: str
+    host: str
+    model: str
+    timeout_seconds: float
+    only_on_conflict: bool  # True: ask only when the candidates disagree; False: ask on every page with 2+ candidates
+
+
+@dataclass(frozen=True)
+class Settings:
+    output_dir: Path
+    log_dir: Path
+    min_text_chars: int
+    extractors: tuple[str, ...]
+    scoring: ScoringSettings
+    llm: LlmSettings
+    root: Path = field(default=ROOT, repr=False)
+
+    @classmethod
+    def load(cls, root: Path | None = None, config_path: Path | None = None) -> Settings:
+        """Read config.json (or `config_path`) and config.local.json from the project root, then validate."""
+        base = root or ROOT
+        path = config_path or base / CONFIG_FILE
+        data = read_json(path, default=None)
+        if not isinstance(data, dict):
+            raise ConfigError(f"{path} is missing or isn't a JSON object")
+        local = read_json(base / LOCAL_CONFIG_FILE, default={})
+        if not isinstance(local, dict):
+            raise ConfigError(f"{LOCAL_CONFIG_FILE} isn't a JSON object")
+        merged = _merge(data, local)
+        return cls.from_dict(merged, base)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
+        required = ("output_dir", "log_dir", "min_text_chars", "extractors", "scoring", "llm")
+        missing = [k for k in required if k not in data]
+        if missing:
+            raise ConfigError(f"config is missing: {', '.join(missing)}")
+
+        extractors = _extractor_names(data["extractors"])
+        scoring = _scoring(data["scoring"])
+        llm = _llm(data["llm"])
+        min_chars = data["min_text_chars"]
+        if not isinstance(min_chars, int) or isinstance(min_chars, bool) or min_chars < 0:
+            raise ConfigError("min_text_chars must be a whole number, 0 or more")
+
+        return cls(
+            output_dir=_path(data["output_dir"], base),
+            log_dir=_path(data["log_dir"], base),
+            min_text_chars=min_chars,
+            extractors=extractors,
+            scoring=scoring,
+            llm=llm,
+            root=base,
+        )
+
+
+def _merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
+    out = dict(base)
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def _path(value: Any, base: Path) -> Path:
+    if not isinstance(value, str) or not value:
+        raise ConfigError("output_dir and log_dir must be non-empty paths")
+    path = Path(os.path.expandvars(value))
+    return path if path.is_absolute() else base / path
+
+
+def _extractor_names(value: Any) -> tuple[str, ...]:
+    if not isinstance(value, dict) or not isinstance(value.get("enabled"), list):
+        raise ConfigError("extractors.enabled must be a list of extractor names")
+    names = tuple(value["enabled"])
+    if not names:
+        raise ConfigError("extractors.enabled must name at least one extractor")
+    unknown = [n for n in names if n not in KNOWN_EXTRACTORS]
+    if unknown:
+        raise ConfigError(f"unknown extractors: {', '.join(map(str, unknown))}")
+    if len(set(names)) != len(names):
+        raise ConfigError("extractors.enabled lists an extractor twice")
+    return names
+
+
+def _scoring(value: Any) -> ScoringSettings:
+    if not isinstance(value, dict) or not isinstance(value.get("weights"), dict):
+        raise ConfigError("scoring.weights must be an object")
+    weights = value["weights"]
+    if set(weights) != set(SCORE_COMPONENTS):
+        raise ConfigError(f"scoring.weights must have exactly: {', '.join(SCORE_COMPONENTS)}")
+    clean: dict[str, float] = {}
+    for name in SCORE_COMPONENTS:
+        w = weights[name]
+        if not isinstance(w, (int, float)) or isinstance(w, bool) or w < 0:
+            raise ConfigError(f"scoring.weights.{name} must be a number, 0 or more")
+        clean[name] = float(w)
+    if sum(clean.values()) <= 0:
+        raise ConfigError("scoring.weights must add up to more than 0")
+    threshold = value.get("conflict_threshold")
+    if not isinstance(threshold, (int, float)) or isinstance(threshold, bool) or not 0 <= threshold <= 1:
+        raise ConfigError("scoring.conflict_threshold must be a number from 0 to 1")
+    return ScoringSettings(weights=clean, conflict_threshold=float(threshold))
+
+
+def _llm(value: Any) -> LlmSettings:
+    if not isinstance(value, dict):
+        raise ConfigError("llm must be an object")
+    enabled = value.get("enabled")
+    if not isinstance(enabled, bool):
+        raise ConfigError("llm.enabled must be true or false")
+    provider = value.get("provider")
+    if provider not in LLM_PROVIDERS:
+        raise ConfigError(f"llm.provider must be one of: {', '.join(LLM_PROVIDERS)}")
+    host, model = value.get("host"), value.get("model")
+    if not isinstance(host, str) or not host:
+        raise ConfigError("llm.host must be a URL")
+    if not isinstance(model, str) or not model:
+        raise ConfigError("llm.model must be a model name")
+    timeout = value.get("timeout_seconds")
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
+        raise ConfigError("llm.timeout_seconds must be a number above 0")
+    only_on_conflict = value.get("only_on_conflict")
+    if not isinstance(only_on_conflict, bool):
+        raise ConfigError("llm.only_on_conflict must be true or false")
+    return LlmSettings(enabled=enabled, provider=provider, host=host, model=model, timeout_seconds=float(timeout),
+                       only_on_conflict=only_on_conflict)

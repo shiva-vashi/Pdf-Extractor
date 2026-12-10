@@ -1,0 +1,186 @@
+"""Runs one PDF book: every extractor reads every page, the candidates are scored, an optional LLM picks among
+them, and one JSON file is written per page. Rules are in docs/reference/scoring.md.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+from config import Settings
+from core.events import LogContext
+from core.exceptions import PdfError
+from core.protocols import Extractor, LlmChooser
+from core.types import Candidate, LlmChoice, PageResult
+from llm import choose_candidate
+from output import write_manifest, write_page
+from scoring.normalize import normalize
+from scoring.score import pairwise_min_agreement, pick_winner, score_candidates
+from utilities.files import safe_name
+
+FLAG_NO_TEXT = "no_text_layer"
+FLAG_OCR_DEFERRED = "ocr_deferred"
+FLAG_DISAGREE = "extractors_disagree"
+
+
+@dataclass
+class BookSummary:
+    book_id: str
+    source_pdf: str
+    pages: int = 0
+    text_layer_pages: int = 0
+    no_text_layer_pages: list[int] = field(default_factory=list)
+    failed_pages: list[int] = field(default_factory=list)
+    failed_extractors: list[str] = field(default_factory=list)
+    llm_choices: int = 0
+    llm_fallbacks: int = 0
+    output_dir: Path = Path(".")
+
+    @property
+    def ok(self) -> bool:
+        return not self.failed_pages
+
+
+def book_id_for(pdf_path: Path) -> str:
+    """The PDF's file name without its extension, with spaces as underscores: a folder name that's safe on Windows."""
+    return re.sub(r"\s+", "_", safe_name(pdf_path.stem))
+
+
+def text_chars(text: str) -> int:
+    return sum(1 for ch in text if not ch.isspace())
+
+
+def run_extractors(pdf_path: Path, extractors: list[Extractor], ctx: LogContext) -> tuple[dict[str, tuple[str, list[str]]], list[str]]:
+    """Each extractor reads the whole PDF. Returns {id: (library, pages)} for those that worked, and the IDs
+    that failed. A failure is logged and the book carries on with the others."""
+    results: dict[str, tuple[str, list[str]]] = {}
+    failed: list[str] = []
+    for ext in extractors:
+        started = time.perf_counter()
+        try:
+            pages = ext.extract_pages(pdf_path)
+        except Exception as exc:
+            # An expected PdfError is logged without a traceback; anything else is a bug, so it gets one.
+            ctx.error("extract.fail", f"{ext.name} couldn't read the PDF", exc_info=not isinstance(exc, PdfError),
+                      extractor=ext.name, error=f"{type(exc).__name__}: {exc}")
+            failed.append(ext.name)
+            continue
+        ms = (time.perf_counter() - started) * 1000
+        chars = sum(len(p) for p in pages)
+        ctx.info("extract.pages", f"{ext.name} read the text layer", "success", duration_ms=ms,
+                 extractor=ext.name, pages=len(pages), chars=chars)
+        results[ext.name] = (ext.name, pages)
+    return results, failed
+
+
+def decide_page(book_id: str, source_pdf: str, page: int, raw: dict[str, tuple[str, str]],
+                settings: Settings, chooser: LlmChooser | None, ctx: LogContext) -> PageResult:
+    """Scores one page's raw texts and decides the winner. `raw` maps extractor ID to (library, raw text)."""
+    normalized = {cid: (lib, normalize(text)) for cid, (lib, text) in raw.items()}
+    candidates = score_candidates(normalized, settings.scoring.weights)
+    top = pick_winner(candidates)
+    flags: list[str] = []
+
+    if top is None or text_chars(top.text) < settings.min_text_chars:
+        flags.extend([FLAG_NO_TEXT, FLAG_OCR_DEFERRED])
+        return PageResult(book_id, source_pdf, page, tuple(candidates), None, "no_text_layer", False, None,
+                          tuple(flags))
+
+    conflict = pairwise_min_agreement([c.text for c in candidates]) < settings.scoring.conflict_threshold
+    if conflict:
+        flags.append(FLAG_DISAGREE)
+
+    winner: Candidate = top
+    method = "score"
+    llm_choice: LlmChoice | None = None
+    non_empty = [c for c in candidates if c.text]
+    should_ask = chooser is not None and len(non_empty) >= 2 and (conflict or not settings.llm.only_on_conflict)
+    if chooser is not None and should_ask:
+        llm_choice = choose_candidate(chooser, non_empty, ctx)
+        if llm_choice.choice is not None:
+            winner = next(c for c in non_empty if c.id == llm_choice.choice)
+            method = "llm"
+
+    ctx.info("page.decided", f"page {page} decided", "success", page_method=method, winner=winner.id,
+             score=round(winner.score, 4), conflict=conflict)
+    return PageResult(book_id, source_pdf, page, tuple(candidates), winner, method, conflict, llm_choice,
+                      tuple(flags))
+
+
+def process_book(pdf_path: Path, settings: Settings, extractors: list[Extractor], chooser: LlmChooser | None,
+                 ctx: LogContext, book_id: str | None = None) -> BookSummary:
+    """Process one PDF. Raises PdfError only when no extractor can read the file at all."""
+    book = book_id or book_id_for(pdf_path)
+    bctx = ctx.child(book_id=book)
+    summary = BookSummary(book_id=book, source_pdf=pdf_path.name, output_dir=settings.output_dir)
+    started = time.perf_counter()
+    bctx.info("book.start", f"book {pdf_path.name}", source_pdf=str(pdf_path))
+
+    texts, failed = run_extractors(pdf_path, extractors, bctx)
+    summary.failed_extractors = failed
+    if not texts:
+        raise PdfError(f"no extractor could read {pdf_path.name}")
+
+    page_count = max(len(pages) for _, pages in texts.values())
+    if any(len(pages) != page_count for _, pages in texts.values()):
+        bctx.warning("book.page_count", "extractors disagree on the page count; missing pages count as empty",
+                     page_counts={cid: len(pages) for cid, (_, pages) in texts.items()})
+    summary.pages = page_count
+
+    for index in range(page_count):
+        page_no = index + 1
+        pctx = bctx.child(page=page_no)
+        raw: dict[str, tuple[str, str]] = {}
+        for cid, (lib, pages) in texts.items():
+            raw[cid] = (lib, pages[index] if index < len(pages) else "")
+        try:
+            result = decide_page(book, pdf_path.name, page_no, raw, settings, chooser, pctx)
+            path = write_page(settings.output_dir, result)
+        except Exception as exc:
+            pctx.error("page.fail", f"page {page_no} failed", exc_info=True, error=f"{type(exc).__name__}: {exc}")
+            summary.failed_pages.append(page_no)
+            continue
+        if result.winner is None:
+            summary.no_text_layer_pages.append(page_no)
+            pctx.warning("page.no_text_layer", "no text layer on this page; OCR is deferred", "fallback",
+                         output=str(path))
+        else:
+            summary.text_layer_pages += 1
+        if result.llm is not None:
+            summary.llm_choices += 1 if result.llm.choice else 0
+            summary.llm_fallbacks += 0 if result.llm.choice else 1
+        pctx.debug("page.write", "page written", "success", output=str(path))
+
+    ms = (time.perf_counter() - started) * 1000
+    write_manifest(settings.output_dir, book, _manifest(summary, settings, ctx))
+    bctx.info("book.done", f"book {pdf_path.name} done", "success" if summary.ok else "failure", duration_ms=ms,
+              pages=summary.pages, text_layer_pages=summary.text_layer_pages,
+              no_text_layer_pages=len(summary.no_text_layer_pages), failed_pages=len(summary.failed_pages),
+              failed_extractors=failed, llm_choices=summary.llm_choices, llm_fallbacks=summary.llm_fallbacks)
+    return summary
+
+
+def _manifest(summary: BookSummary, settings: Settings, ctx: LogContext) -> dict[str, object]:
+    return {
+        "book_id": summary.book_id,
+        "source_pdf": summary.source_pdf,
+        "run_id": ctx.run_id,
+        "written_at": datetime.now(timezone.utc).isoformat(),
+        "pages": summary.pages,
+        "text_layer_pages": summary.text_layer_pages,
+        "no_text_layer_pages": summary.no_text_layer_pages,
+        "failed_pages": summary.failed_pages,
+        "failed_extractors": summary.failed_extractors,
+        "extractors": list(settings.extractors),
+        "scoring_weights": settings.scoring.weights,
+        "llm": {
+            "enabled": settings.llm.enabled,
+            "provider": settings.llm.provider if settings.llm.enabled else None,
+            "model": settings.llm.model if settings.llm.enabled else None,
+            "choices": summary.llm_choices,
+            "fallbacks": summary.llm_fallbacks,
+        },
+    }
