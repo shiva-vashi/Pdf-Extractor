@@ -7,10 +7,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-import ocr.tesseract as tess
-from config import OcrSettings
-from core.exceptions import PdfError
-from ocr import build_ocr
+from pdf_extractor.ocr import tesseract as tess
+from pdf_extractor.config import OcrSettings
+from pdf_extractor.core.exceptions import PdfError
+from pdf_extractor.ocr import build_ocr
 
 
 class _Pix:

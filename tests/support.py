@@ -6,10 +6,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from config import Settings
-from core.events import LogContext
-from core.exceptions import LlmError
-from core.types import Candidate, OcrPage
+from pdf_extractor.config import Settings
+from pdf_extractor.core.events import LogContext
+from pdf_extractor.core.exceptions import LlmError
+from pdf_extractor.core.types import Candidate, OcrPage
 
 WEIGHTS = {"script_validity": 0.40, "completeness": 0.30, "agreement": 0.30}
 

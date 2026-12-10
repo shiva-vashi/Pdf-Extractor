@@ -4,19 +4,21 @@
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
   "python.terminal.activateEnvironment": true,
 
-  // Testing panel: pytest, with the same settings as CI (pytest.ini: pythonpath = ., testpaths = tests).
+  // Testing panel: pytest, with the same settings as CI (pyproject.toml: pythonpath = src, tests).
   "python.testing.pytestEnabled": true,
   "python.testing.unittestEnabled": false,
   "python.testing.cwd": "${workspaceFolder}",
   "python.testing.pytestArgs": ["tests"],
   "python.testing.autoTestDiscoverOnSaveEnabled": true,
 
-  // Lint on save with the project's ruff.toml (needs the Ruff extension).
+  // The code is the pdf_extractor package under src/; tests import their fakes from tests/.
+  "python.analysis.extraPaths": ["${workspaceFolder}/src", "${workspaceFolder}/tests"],
+
+  // Lint on save with the [tool.ruff] settings in pyproject.toml (needs the Ruff extension).
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": false
   },
-  "ruff.configuration": "${workspaceFolder}/ruff.toml",
 
   // Keep generated folders out of search and the explorer.
   "files.exclude": {

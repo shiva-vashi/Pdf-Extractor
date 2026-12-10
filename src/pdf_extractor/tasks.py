@@ -1,0 +1,166 @@
+"""The tasks a run can do, and the one place their dependencies are built.
+
+    ExtractBooksTask    extract each book's pages, then write the whole-book outputs that are on
+    RebuildOutputsTask  --combine-only / --docx-only / --pdf-only: rebuild outputs from an earlier run's files
+
+main.py turns the command line into a RunRequest and calls run_task(); everything after that happens here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from pdf_extractor.config import Settings
+from pdf_extractor.core.events import LogContext
+from pdf_extractor.core.exceptions import ConfigError, PdfError, UsageError
+from pdf_extractor.core.protocols import Extractor, LlmChooser, OcrEngine
+from pdf_extractor.extractors import build_extractors
+from pdf_extractor.llm import build_chooser
+from pdf_extractor.ocr import build_ocr
+from pdf_extractor.pipeline import process_book
+from pdf_extractor.publishing.book_style import pdf_page_sizes
+from pdf_extractor.publishing.docx_book import write_docx
+from pdf_extractor.publishing.pdf_book import write_pdf
+from pdf_extractor.services.book_outputs import (Book, BookOutput, CombinedTextOutput, PdfFileOutput,
+                                                 WordFileOutput, write_outputs)
+from pdf_extractor.services.exit_codes import ExitCode
+from pdf_extractor.services.inputs import resolve_books
+from pdf_extractor.services.reporting import Reporter
+from pdf_extractor.storage.layout import book_dir, book_id_for
+
+
+@dataclass(frozen=True)
+class RunRequest:
+    """What the command line asked for, free of argparse."""
+
+    paths: tuple[str, ...] = ()
+    book_id: str | None = None
+    combine_only: bool = False
+    docx_only: bool = False
+    pdf_only: bool = False
+
+    @property
+    def rebuild_only(self) -> bool:
+        return self.combine_only or self.docx_only or self.pdf_only
+
+
+class Task(Protocol):
+    def run(self, pdfs: list[Path]) -> ExitCode: ...
+
+
+class ExtractBooksTask:
+    """Extract every book, then write its whole-book outputs. A failed book fails the run; the rest still run."""
+
+    def __init__(self, settings: Settings, ctx: LogContext, extractors: list[Extractor], chooser: LlmChooser | None,
+                 ocr: OcrEngine | None, outputs: Sequence[BookOutput], reporter: Reporter,
+                 book_id: str | None = None) -> None:
+        self._settings = settings
+        self._ctx = ctx
+        self._extractors = extractors
+        self._chooser = chooser
+        self._ocr = ocr
+        self._outputs = outputs
+        self._reporter = reporter
+        self._book_id = book_id
+
+    def run(self, pdfs: list[Path]) -> ExitCode:
+        settings, ctx = self._settings, self._ctx
+        ctx.info("run.start", f"{len(pdfs)} PDF(s) to extract", output_dir=str(settings.output_dir),
+                 extractors=list(settings.extractors), llm_enabled=settings.llm.enabled)
+        if self._chooser is None:
+            ctx.info("llm.disabled", "LLM chooser is off; the top score decides every page")
+        book_id = self._book_id if len(pdfs) == 1 else None
+        exit_code = ExitCode.OK
+        for pdf in pdfs:
+            if not self._run_book(pdf, book_id):
+                exit_code = ExitCode.FAILED
+        return exit_code
+
+    def _run_book(self, pdf: Path, book_id: str | None) -> bool:
+        try:
+            summary = process_book(pdf, self._settings, self._extractors, self._chooser, self._ctx,
+                                   book_id=book_id, ocr=self._ocr)
+        except PdfError as exc:
+            self._ctx.error("book.fail", str(exc), source_pdf=pdf.name)
+            return False
+        except Exception:
+            self._ctx.error("book.crash", f"{pdf.name} crashed", exc_info=True, source_pdf=pdf.name)
+            return False
+        self._reporter.book_extracted(summary)
+        outputs_ok = write_outputs(Book(pdf, summary.book_id, summary.folder), self._outputs)
+        return summary.ok and outputs_ok
+
+
+class RebuildOutputsTask:
+    """Rebuild combined.txt, the .docx and/or the .pdf of each book from an earlier run's files; extract nothing."""
+
+    def __init__(self, settings: Settings, ctx: LogContext, outputs: Sequence[BookOutput], what: str,
+                 book_id: str | None = None) -> None:
+        self._settings = settings
+        self._ctx = ctx
+        self._outputs = outputs
+        self._what = what
+        self._book_id = book_id
+
+    def run(self, pdfs: list[Path]) -> ExitCode:
+        self._ctx.info("run.start", f"{len(pdfs)} book(s): rebuilding the {self._what} from existing page files",
+                       output_dir=str(self._settings.output_dir))
+        exit_code = ExitCode.OK
+        for pdf in pdfs:
+            book_id = self._book_id or book_id_for(pdf)
+            if not write_outputs(Book(pdf, book_id, book_dir(self._settings.output_dir, book_id)), self._outputs):
+                exit_code = ExitCode.FAILED
+        return exit_code
+
+
+def extraction_outputs(settings: Settings, ctx: LogContext, reporter: Reporter) -> list[BookOutput]:
+    """The outputs on in the settings. The Word file and the PDF are built from combined.txt, so turning either
+    on writes the combined text too."""
+    outputs: list[BookOutput] = []
+    if settings.combine.enabled or settings.docx.enabled or settings.pdf.enabled:
+        outputs.append(CombinedTextOutput(ctx, reporter))
+    if settings.docx.enabled:
+        outputs.append(WordFileOutput(ctx, reporter, write_docx, pdf_page_sizes))
+    if settings.pdf.enabled:
+        outputs.append(PdfFileOutput(ctx, reporter, write_pdf, pdf_page_sizes, settings.pdf.fonts_dir))
+    return outputs
+
+
+def rebuild_outputs(request: RunRequest, settings: Settings, ctx: LogContext,
+                    reporter: Reporter) -> list[BookOutput]:
+    """--docx-only and --pdf-only keep an existing combined.txt, so edits made to it carry into them."""
+    outputs: list[BookOutput] = [CombinedTextOutput(ctx, reporter, rebuild=request.combine_only)]
+    if request.docx_only:
+        outputs.append(WordFileOutput(ctx, reporter, write_docx, pdf_page_sizes))
+    if request.pdf_only:
+        outputs.append(PdfFileOutput(ctx, reporter, write_pdf, pdf_page_sizes, settings.pdf.fonts_dir))
+    return outputs
+
+
+def create_task(request: RunRequest, settings: Settings, ctx: LogContext, reporter: Reporter,
+                chooser: LlmChooser | None) -> Task:
+    if request.rebuild_only:
+        what = " and ".join(name for name, on in (("combined text", request.combine_only),
+                                                  ("Word file", request.docx_only), ("PDF", request.pdf_only)) if on)
+        return RebuildOutputsTask(settings, ctx, rebuild_outputs(request, settings, ctx, reporter), what,
+                                  request.book_id)
+    return ExtractBooksTask(settings, ctx, build_extractors(settings.extractors, settings.workers), chooser,
+                            build_ocr(settings.ocr, settings.workers), extraction_outputs(settings, ctx, reporter),
+                            reporter, request.book_id)
+
+
+def run_task(request: RunRequest, settings: Settings, ctx: LogContext, reporter: Reporter) -> ExitCode:
+    """Check the request, then run the task it asks for. Usage problems are logged and return USAGE."""
+    try:
+        chooser = build_chooser(settings.llm)
+        pdfs = resolve_books(request.paths, request.book_id, settings)
+    except UsageError as exc:
+        ctx.error("run.usage", str(exc), **exc.fields)
+        return ExitCode.USAGE
+    except ConfigError as exc:
+        ctx.error("run.usage", str(exc))
+        return ExitCode.USAGE
+    return create_task(request, settings, ctx, reporter, chooser).run(pdfs)

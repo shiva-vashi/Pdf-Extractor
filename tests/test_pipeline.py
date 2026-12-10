@@ -4,10 +4,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from core.exceptions import LlmError, PdfError
-from output import page_path
-from pipeline import FLAG_DISAGREE, FLAG_NO_TEXT, FLAG_OCR, FLAG_OCR_EMPTY, book_id_for, page_ranges_text, process_book
-from core.types import OcrPage
+from pdf_extractor.core.exceptions import LlmError, PdfError
+from pdf_extractor.storage.layout import page_path
+from pdf_extractor.pipeline import FLAG_DISAGREE, FLAG_NO_TEXT, FLAG_OCR, FLAG_OCR_EMPTY, process_book
+from pdf_extractor.pipeline import book as book_module
+from pdf_extractor.storage.layout import book_id_for
+from pdf_extractor.utilities.text import page_ranges_text
+from pdf_extractor.core.types import OcrPage
 from support import FakeChooser, FakeExtractor, FakeOcr, context, long_text, settings_for
 
 CLEAN = long_text()
@@ -178,7 +181,7 @@ class ProcessBookTests(unittest.TestCase):
 
     def test_a_page_that_raises_is_counted_as_failed_and_the_rest_continue(self) -> None:
         extractors = [FakeExtractor("pymupdf", [CLEAN, CLEAN]), FakeExtractor("pdfplumber", [CLEAN, CLEAN])]
-        real_write = __import__("pipeline").write_page
+        real_write = book_module.write_page
         calls = {"n": 0}
 
         def flaky(output_dir: Path, result):  # type: ignore[no-untyped-def]
@@ -187,7 +190,7 @@ class ProcessBookTests(unittest.TestCase):
                 raise OSError("disk full")
             return real_write(output_dir, result)
 
-        with mock.patch("pipeline.write_page", side_effect=flaky):
+        with mock.patch.object(book_module, "write_page", side_effect=flaky):
             summary = process_book(self.pdf, self.settings(), extractors, None, context())  # type: ignore[arg-type]
         self.assertFalse(summary.ok)
         self.assertEqual(summary.failed_pages, [1])

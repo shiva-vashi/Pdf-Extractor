@@ -55,9 +55,9 @@ is gitignored.
 
 ```powershell
 .\scripts\setup-env.ps1 -Dev
-.\.venv\Scripts\python -m unittest discover -s tests
+.\.venv\Scripts\python -m pytest tests
 .\.venv\Scripts\python -m ruff check .
-.\.venv\Scripts\python -m mypy .
+.\.venv\Scripts\python -m mypy
 ```
 
 ## Run tests in VS Code
@@ -69,6 +69,10 @@ pytest is in `.venv`.
 
 `.vscode/launch.json` adds two debug configurations: **Debug current test file** (open a test file, press F5) and
 **Run main.py** (runs the app on `input_dir` with debug output).
+
+`.vscode/tasks.json` adds tasks (**Terminal > Run Task**): **Set up environment**, **Run extractor**, **Run
+extractor on a PDF or folder**, **Test**, **Test with coverage**, **Lint (ruff)**, **Type check (mypy)** and
+**Check all** (all three checks, as CI runs them; `Ctrl+Shift+B`).
 
 ## Pinned versions
 

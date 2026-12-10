@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.events import LogContext, configure_logging, new_run_id, shutdown_logging
+from pdf_extractor.core.events import LogContext, configure_logging, new_run_id, shutdown_logging
 
 
 class LoggingTests(unittest.TestCase):

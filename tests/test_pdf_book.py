@@ -4,10 +4,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import pdf_book  # fpdf2 and uharfbuzz (requirements-dev.txt): these tests draw real PDFs
-from book_structure import ENTRY, Para
-from core.exceptions import PdfError
-from pdf_book import write_pdf
+from pdf_extractor.publishing import pdf_book  # fpdf2 and uharfbuzz (requirements-dev.txt): these tests draw real PDFs
+from pdf_extractor.publishing.book_structure import ENTRY, Para
+from pdf_extractor.core.exceptions import PdfError
+from pdf_extractor.publishing.pdf_book import write_pdf
 
 BOOK = (391.0, 607.0)
 FONTS = pdf_book.fonts_folder(None)
@@ -74,7 +74,7 @@ class WritePdfTests(unittest.TestCase):
         result = self.build(f"--- page 1 ---\nshort\n\n--- page 2 ---\n{crowded}\n", {})
         self.assertEqual(result.shrunk_pages, [2])
         drawer = pdf_book._Drawer(FONTS, "gita")
-        from book_style import PagePlan, text_area
+        from pdf_extractor.publishing.book_style import PagePlan, text_area
         page = PagePlan(1, [Para("x " * 40)] * 20, BOOK, 10.0, 1.0)
         drawer.add_page(page, 10.0)
         width, room = text_area(BOOK)

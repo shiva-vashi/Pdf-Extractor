@@ -1,6 +1,6 @@
 import unittest
 
-from book_structure import (BODY, ENTRY, FOLIO, HEADING, RUNNING, SUBHEADING, SUBTITLE, TITLE, VERSE, Para, label_of,
+from pdf_extractor.publishing.book_structure import (BODY, ENTRY, FOLIO, HEADING, RUNNING, SUBHEADING, SUBTITLE, TITLE, VERSE, Para, label_of,
                             blocks_of, lay_out, norm, split_pages)
 
 

@@ -12,6 +12,6 @@ htmlcov/
 # Extracted page JSON (output/books/). outputs/ stays tracked: it holds the orchestrator records.
 output/books/
 
-# Machine-specific config (config.py reads it on top of config.json)
+# Machine-specific config (src/pdf_extractor/config/settings.py reads it on top of config.json)
 config.local.json
 outputs/orchestrator/
