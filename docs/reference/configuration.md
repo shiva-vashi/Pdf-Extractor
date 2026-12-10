@@ -33,10 +33,6 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
   "html": {
     "enabled": false
   },
-  "pdf": {
-    "enabled": false,
-    "fonts_dir": null
-  },
   "llm": {
     "enabled": false,
     "provider": "ollama",
@@ -65,9 +61,7 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
 | `ocr.iast_fixes` | Map look-alike letters Tesseract confuses with IAST (ş ņ ţ ḑ ļ ŗ) to the IAST dot-below letters (ṣ ṇ ṭ ḍ ḷ ṛ). |
 | `combine.enabled` | Write `<book_id>/combined.txt`, the whole book with page markers, at the end of each book. Off by default; `--combine` / `--no-combine` override it for one run. |
 | `docx.enabled` | Write `<book_id>/<book_id>.docx`, `combined.txt` as an editable Word file with one Word page per book page, at the end of each book. Turns the combined text on too. Off by default; `--docx` / `--no-docx` override it for one run. |
-| `html.enabled` | Write `<book_id>/<book_id>.html`, `combined.txt` set like the Word file as one HTML page that any browser prints to PDF (no package needed), at the end of each book. Turns the combined text on too. Off by default; `--html` / `--no-html` override it for one run. |
-| `pdf.enabled` | Write `<book_id>/<book_id>.pdf`, `combined.txt` set as a PDF like the Word file, with contents links and chapter bookmarks, at the end of each book. Turns the combined text on too; doesn't need `docx.enabled`. Off by default; `--pdf` / `--no-pdf` override it for one run. |
-| `pdf.fonts_dir` | Folder with the PDF's font files (`pala.ttf`, `palab.ttf`, `palai.ttf`, `Nirmala.ttc`), relative to the project root or absolute. `null`: Windows' font folder (`%WINDIR%\Fonts`). |
+| `html.enabled` | Write `<book_id>/<book_id>.html`, `combined.txt` set like the Word file as one HTML page that any browser prints to PDF (no package needed), at the end of each book. To get a PDF, print it from the browser; the app has no PDF writer of its own, and a `pdf` section left in an older config is ignored. Turns the combined text on too. Off by default; `--html` / `--no-html` override it for one run. |
 | `llm.enabled` | Off by default. |
 | `llm.provider` | Only `ollama`. |
 | `llm.host`, `llm.model` | The Ollama server and the model name. |

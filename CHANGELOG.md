@@ -6,17 +6,22 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 
 ### Added
 - `html.enabled` / `--html` / `--html-only`: each book as `<book_id>.html`, set from the same plan as the Word
-  file and PDF, one printed page per book page. Print it from any browser (Save as PDF) to get a PDF with
-  correctly shaped Devanagari and no package at all: the easy route where uharfbuzz won't install.
+  file, one printed page per book page. Print it from any browser (Save as PDF) to get the book's PDF, with
+  correctly shaped Devanagari and no package at all.
   It follows the printed page: page numbers on the outer edge, verses with italic transliteration and
   translation, indented prose, the contents as a table with its verses column, and each page tightened in the
   browser until its text fits.
+
+### Removed
+- The app's own PDF writer (`pdf.enabled`, `--pdf`, `--no-pdf`, `--pdf-only`, `pdf.fonts_dir`, log events
+  `pdf.done` / `pdf.fail`) and its dependencies fpdf2 and uharfbuzz (which has no Windows on ARM build). Print the
+  HTML from a browser instead. A `pdf` section left in a config is ignored.
 
 ### Changed
 - The code is now the `pdf_extractor` package under `src/`, in layered folders (`cli`, `services`, `pipeline`,
   `storage`, `publishing`, `config`, ...); the project root keeps only `main.py`, config, scripts and docs.
   `main.py` only reads the command line and calls `tasks.py`, which holds the two tasks (extract, rebuild
-  outputs) and wires their dependencies. The combined text, Word file and PDF are pluggable `BookOutput` steps.
+  outputs) and wires their dependencies. The combined text, Word file and HTML are pluggable `BookOutput` steps.
   `python main.py` and the run scripts work as before; `python -m pdf_extractor` works with `src` on the path.
   Behavior, output and log events are unchanged. See [docs/architecture/overview.md](docs/architecture/overview.md).
 - `pytest.ini`, `mypy.ini`, `ruff.toml` and `.coveragerc` are merged into `pyproject.toml`.
@@ -55,16 +60,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
-- Optional PDF: `<book_id>/<book_id>.pdf`, the combined text set like the Word file (same page sizes, fonts,
-  headings, justified prose, running headers and page numbers), with contents entries linked to their chapters
-  and chapters as bookmarks in the outline. Drawn by the app with fpdf2 (LGPL-3.0) and uharfbuzz (Apache-2.0)
-  for Devanagari shaping, both new dependencies installed in `.venv`; fonts from Windows' font folder or
-  `pdf.fonts_dir`. Every line is measured with the real font, so pages fill evenly and stay one per book page.
-  Turned on by `pdf.enabled` (off by default; turns the combined text on too) or `--pdf`, off for one run with
-  `--no-pdf`; `--pdf-only` rebuilds it from the existing `combined.txt`. Log events `pdf.done`, `pdf.fail`.
-  About 35 seconds for a 750-page book.
 - `book_style.py`: how a book is set (fonts, sizes, spacing, alignment, header and footer, each page's size),
-  shared by the Word file and the PDF. Moved out of `docx_book.py` without changing the Word file.
+  shared by the Word file and the HTML. Moved out of `docx_book.py` without changing the Word file.
 - The Word file is set like a printed book. Contents entries link to their chapters, with dotted leaders to
   right-aligned page numbers. Chapter headings are bold and centred in Word's Heading 1 style (Heading 2 for
   lettered sub-entries), so they show in the navigation pane and become PDF bookmarks. Prose is justified (its

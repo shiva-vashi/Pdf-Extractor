@@ -89,7 +89,6 @@ def settings_for(root: Path, **overrides: Any) -> Settings:
         "combine": {"enabled": False},
         "docx": {"enabled": False},
         "html": {"enabled": False},
-        "pdf": {"enabled": False, "fonts_dir": None},
         "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                 "model": "test-model", "timeout_seconds": 5, "only_on_conflict": True},
     }

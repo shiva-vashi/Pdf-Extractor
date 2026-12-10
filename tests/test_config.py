@@ -95,17 +95,9 @@ class SettingsLoadTests(unittest.TestCase):
             with self.assertRaisesRegex(ConfigError, message):
                 Settings.load(root=self.root)
 
-    def test_pdf_is_off_by_default_and_validated(self) -> None:
-        self.write("config.json", base_config())
-        settings = Settings.load(root=self.root)
-        self.assertEqual((settings.pdf.enabled, settings.pdf.fonts_dir), (False, None))
-        self.write("config.local.json", {"pdf": {"enabled": True, "fonts_dir": "fonts"}})
-        self.assertEqual(Settings.load(root=self.root).pdf.fonts_dir, self.root / "fonts")
-        for bad, message in (({"enabled": 1, "fonts_dir": None}, "pdf.enabled"), ([], "pdf must be an object"),
-                             ({"enabled": True, "fonts_dir": ""}, "pdf.fonts_dir")):
-            self.write("config.local.json", {"pdf": bad})
-            with self.assertRaisesRegex(ConfigError, message):
-                Settings.load(root=self.root)
+    def test_a_config_from_before_the_pdf_writer_was_removed_still_loads(self) -> None:
+        self.write("config.json", {**base_config(), "pdf": {"enabled": True, "fonts_dir": None}})
+        self.assertFalse(hasattr(Settings.load(root=self.root), "pdf"))
 
     def test_ocr_settings_load_and_validate(self) -> None:
         self.write("config.json", base_config())

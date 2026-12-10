@@ -1,8 +1,8 @@
-"""How a book is set, shared by the Word file and the PDF: fonts, text sizes, spacing, alignment, what goes in the
+"""How a book is set, shared by the Word file and the HTML: fonts, text sizes, spacing, alignment, what goes in the
 page's header and footer, and the size each page is set at so it fits on one page.
 
 book_structure.py says what each paragraph is (a heading, a contents entry, prose, a verse, a running header);
-this module says how it looks. docx_book.py and pdf_book.py only turn the plan into their format, so a change
+this module says how it looks. docx_book.py and html_book.py only turn the plan into their format, so a change
 here (a heading's size, the line spacing) changes both.
 
 Scanned PDFs carry no fonts, so the text uses Palatino Linotype (a close match for most printed books, and it has

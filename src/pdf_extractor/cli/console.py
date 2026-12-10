@@ -7,7 +7,6 @@ import sys
 from pdf_extractor.pipeline.summary import BookSummary
 from pdf_extractor.publishing.docx_book import DocxResult
 from pdf_extractor.publishing.html_book import HtmlResult
-from pdf_extractor.publishing.pdf_book import PdfResult
 from pdf_extractor.storage.combine import Combined
 
 
@@ -43,7 +42,3 @@ class ConsoleReporter:
         print(f"{book_id}: HTML, {result.pages} pages, {result.font_size:g} pt{smaller} -> {result.path} "
               "(print it from a browser to make a PDF)")
 
-    def pdf_written(self, book_id: str, result: PdfResult) -> None:
-        smaller = f", {len(result.shrunk_pages)} set smaller to fit" if result.shrunk_pages else ""
-        print(f"{book_id}: PDF, {result.pages} pages, {result.font_size:g} pt{smaller}, {result.links} contents "
-              f"links, {result.bookmarks} bookmarks -> {result.path}")

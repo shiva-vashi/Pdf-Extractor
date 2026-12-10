@@ -64,12 +64,6 @@ class HtmlSettings:
 
 
 @dataclass(frozen=True)
-class PdfSettings:
-    enabled: bool  # write <book_id>/<book_id>.pdf from combined.txt, page per page (also writes combined.txt)
-    fonts_dir: Path | None  # where pala*.ttf and Nirmala.ttc are; None means Windows' font folder
-
-
-@dataclass(frozen=True)
 class Settings:
     input_dir: Path | None  # PDFs to read when the command line names none; None means paths are required
     output_dir: Path
@@ -82,7 +76,6 @@ class Settings:
     combine: CombineSettings
     docx: DocxSettings
     html: HtmlSettings
-    pdf: PdfSettings
     llm: LlmSettings
     root: Path = field(default=ROOT, repr=False)
 
@@ -103,7 +96,7 @@ class Settings:
     @classmethod
     def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
         required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "ocr",
-                    "combine", "docx", "html", "pdf", "llm")
+                    "combine", "docx", "html", "llm")
         missing = [k for k in required if k not in data]
         if missing:
             raise ConfigError(f"config is missing: {', '.join(missing)}")
@@ -127,7 +120,6 @@ class Settings:
             combine=_combine(data["combine"]),
             docx=_docx(data["docx"]),
             html=_html(data["html"]),
-            pdf=_pdf(data["pdf"], base),
             llm=llm,
             root=base,
         )
@@ -246,18 +238,6 @@ def _html(value: Any) -> HtmlSettings:
     if not isinstance(enabled, bool):
         raise ConfigError("html.enabled must be true or false")
     return HtmlSettings(enabled=enabled)
-
-
-def _pdf(value: Any, base: Path) -> PdfSettings:
-    if not isinstance(value, dict):
-        raise ConfigError("pdf must be an object")
-    enabled = value.get("enabled")
-    if not isinstance(enabled, bool):
-        raise ConfigError("pdf.enabled must be true or false")
-    fonts_dir = value.get("fonts_dir")
-    if fonts_dir is not None and (not isinstance(fonts_dir, str) or not fonts_dir.strip()):
-        raise ConfigError("pdf.fonts_dir must be a folder path or null")
-    return PdfSettings(enabled=enabled, fonts_dir=_path(fonts_dir, base) if fonts_dir is not None else None)
 
 
 def _llm(value: Any) -> LlmSettings:

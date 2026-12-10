@@ -1,4 +1,4 @@
-"""The whole-book files written after a book's pages: combined.txt, then the .docx, .html and .pdf built from it.
+"""The whole-book files written after a book's pages: combined.txt, then the .docx and .html built from it.
 
 Each output is one class with the same `write(book)` method, so a task runs a list of them and a new format is a
 new class. Each logs its own events, tells the reporter, and returns False (logged) when it couldn't be written.
@@ -16,7 +16,6 @@ from pdf_extractor.core.events import LogContext
 from pdf_extractor.core.exceptions import PdfError
 from pdf_extractor.publishing.docx_book import DocxResult
 from pdf_extractor.publishing.html_book import HtmlResult
-from pdf_extractor.publishing.pdf_book import PdfResult
 from pdf_extractor.services.reporting import Reporter
 from pdf_extractor.storage.combine import COMBINED_FILE, combine_book
 from pdf_extractor.utilities.text import page_ranges_text
@@ -24,7 +23,6 @@ from pdf_extractor.utilities.text import page_ranges_text
 PageSizes = dict[int, tuple[float, float]]
 DocxWriter = Callable[[Path, str, PageSizes], DocxResult]
 HtmlWriter = Callable[[Path, str, PageSizes], HtmlResult]
-PdfWriter = Callable[[Path, str, PageSizes, Path | None], PdfResult]
 PageSizeReader = Callable[[Path], PageSizes]
 
 
@@ -57,7 +55,7 @@ def write_outputs(book: Book, outputs: Sequence[BookOutput]) -> bool:
 
 class CombinedTextOutput:
     """<book>/combined.txt from the page files on disk. With `rebuild` off, an existing combined.txt is kept, so
-    edits made to it carry into the .docx and .pdf."""
+    edits made to it carry into the .docx and .html."""
 
     required = True
 
@@ -144,32 +142,3 @@ class HtmlFileOutput:
         self._reporter.html_written(book.book_id, result)
         return True
 
-
-class PdfFileOutput:
-    """<book>/<book>.pdf from combined.txt, set like the .docx, with contents links and bookmarks."""
-
-    required = False
-
-    def __init__(self, ctx: LogContext, reporter: Reporter, write_pdf: PdfWriter, page_sizes: PageSizeReader,
-                 fonts_dir: Path | None) -> None:
-        self._ctx = ctx
-        self._reporter = reporter
-        self._write_pdf = write_pdf
-        self._page_sizes = page_sizes
-        self._fonts_dir = fonts_dir
-
-    def write(self, book: Book) -> bool:
-        bctx = self._ctx.child(book_id=book.book_id)
-        started = time.perf_counter()
-        try:
-            result = self._write_pdf(book.folder, book.book_id, self._page_sizes(book.pdf), self._fonts_dir)
-        except PdfError as exc:
-            bctx.error("pdf.fail", str(exc), error=str(exc))
-            return False
-        bctx.info("pdf.done", f"PDF of {result.pages} pages written", "success",
-                  duration_ms=(time.perf_counter() - started) * 1000, output=str(result.path), pages=result.pages,
-                  size_mb=round(result.path.stat().st_size / 2**20, 1), font_size=result.font_size,
-                  smaller_text_pages=page_ranges_text(result.shrunk_pages), links=result.links,
-                  bookmarks=result.bookmarks)
-        self._reporter.pdf_written(book.book_id, result)
-        return True

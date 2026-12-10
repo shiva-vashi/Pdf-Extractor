@@ -31,8 +31,8 @@ The console shows INFO and up (WARNING and up with `-q`, DEBUG with `-v`).
 | `combine.fail` | error | `combined.txt` couldn't be written (no page files, disk error). The run exits with 1. |
 | `docx.done` | info | The Word file was written, with duration, page counts, the book's font size, the pages set smaller to fit (`smaller_text_pages`), size in MB and its path. |
 | `docx.fail` | error | The Word file couldn't be written (no `combined.txt`, the file is open in Word, disk full). The run exits with 1. |
-| `pdf.done` | info | The PDF was written, with duration, pages, the book's font size, the pages set smaller to fit (`smaller_text_pages`), contents links, bookmarks, size in MB and its path. |
-| `pdf.fail` | error | The PDF couldn't be written (no `combined.txt`, a font file missing, the file locked by a viewer, disk full). The run exits with 1; the Word file, if on, is still written. |
+| `html.done` | info | The HTML was written, with duration, pages, the book's font size, the pages set smaller to fit (`smaller_text_pages`), size in MB and its path. |
+| `html.fail` | error | The HTML couldn't be written (no `combined.txt`, the file locked, disk full). The run exits with 1; the Word file, if on, is still written. |
 | `ocr.fail` | error | OCR couldn't run or stopped part way (missing language files, engine error). Pages already read keep their text; the rest stay without text (`ocr_deferred`); the book carries on. |
 | `book.no_text` | warning | Once per book: how many pages have no text even after OCR (or with OCR off), with their numbers as ranges such as `1-3, 7`. |
 | `page.no_text` | debug | A page left without text. Debug, so a scanned book doesn't print a warning per page. |

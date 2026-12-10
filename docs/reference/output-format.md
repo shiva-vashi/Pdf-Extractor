@@ -13,8 +13,6 @@ Written to `<output_dir>/<book_id>/`:
   `docx.enabled` or `--docx` is on (or rebuilt with `--docx-only`). See [Word file](#word-file).
 - `<book_id>.html`: `combined.txt` set the same way as one HTML page, to print to PDF from any browser, only when
   `html.enabled` or `--html` is on (or rebuilt with `--html-only`). See [HTML](#html).
-- `<book_id>.pdf`: `combined.txt` set the same way as a PDF, with contents links and chapter bookmarks, only
-  when `pdf.enabled` or `--pdf` is on (or rebuilt with `--pdf-only`). See [PDF](#pdf).
 
 ## Page file
 
@@ -83,7 +81,7 @@ PDF's page size, so Word's page numbers match the PDF's. The `--- page N ---` ma
 lines start new paragraphs.
 
 It is set like a printed book. `publishing/book_structure.py` reads the structure from the text, for any book, and
-`publishing/book_style.py` decides how it looks; the [PDF](#pdf) uses the same two, so both are set alike:
+`publishing/book_style.py` decides how it looks; the [HTML](#html) uses the same two, so both are set alike:
 
 - **Contents:** the page that says "Contents" near its top, and the pages after it that are mostly entries such
   as `3. Unique Graces in Life 3 8`. Each entry is a link to its chapter (Ctrl+click in Word, a plain click in a
@@ -122,14 +120,14 @@ It is set like a printed book. `publishing/book_structure.py` reads the structur
 
 ## HTML
 
-The same book as one HTML file, set from the same plan as the [Word file](#word-file) and the [PDF](#pdf): one
+The same book as one HTML file, set from the same plan as the [Word file](#word-file): one
 printed page per book page at the source PDF's page size (CSS named pages), the same fonts and sizes, headings bold
 and centred, prose justified, the running header at the top and the page number at the foot of each page. It needs
 no package.
 
 - **To make a PDF:** open it in any browser, print (Ctrl+P), choose **Save as PDF** and keep the margins at
-  **Default**. The browser shapes Devanagari itself, so conjuncts and vowel signs come out right without
-  uharfbuzz; this is the easy route on machines where uharfbuzz won't install (Windows on ARM).
+  **Default**. The browser shapes Devanagari itself, so conjuncts and vowel signs come out right with no
+  package. This is the book's PDF: the app has no PDF writer of its own.
 - **Set like the printed page** (`publishing/page_roles.py`), from the text alone, for any book that follows
   these conventions:
   - the running header centred at the top; the page number at the foot on the outer edge (right on odd pages,
@@ -149,28 +147,6 @@ no package.
 - **Fonts:** Palatino Linotype, then Nirmala UI or Noto Serif/Sans Devanagari for Devanagari, from the fonts
   installed on the machine that opens the file; nothing is embedded.
 - **Close it first:** a file another program has locked can't be replaced; the run says so.
-
-## PDF
-
-The same book as a PDF, drawn by the app itself with fpdf2 (in `.venv`; nothing else to install). It is built
-from `combined.txt` with the same structure and style as the [Word file](#word-file): one PDF page per book page
-at the source PDF's page size, the same fonts and sizes, headings bold and centred, prose justified, verses
-centred, the running header at the top of each page and the page number at its foot. It doesn't need the Word
-file: `pdf.enabled` alone writes `combined.txt` and the PDF.
-
-- **Links and bookmarks:** each contents entry is a link to its chapter (a plain click), with a dotted leader to
-  its page number. Chapters are bookmarks in the PDF's outline, with lettered sub-entries under their chapter.
-- **Measured, not estimated:** fpdf2 measures every line with the real font. A page whose text would run past
-  the bottom is set smaller (half a point at a time); a page's spacing is opened up to fill it from its real
-  height. So the PDF keeps one page per book page and fills its pages more evenly than the Word file.
-- **Devanagari** is shaped with HarfBuzz (uharfbuzz), so conjuncts and vowel signs come out right. Devanagari in
-  any paragraph uses Nirmala UI as a fallback font; the app works around an fpdf2 2.9.0 bug that left the fallback
-  font active for the next line, which turned the Latin text after a verse into garbage.
-- **Fonts:** read from Windows' font folder: `pala.ttf`, `palab.ttf`, `palai.ttf` (Palatino Linotype) and
-  `Nirmala.ttc` (Nirmala UI), embedded as subsets. On another system, or for fonts installed elsewhere, set
-  `pdf.fonts_dir` to a folder with those files; a missing file fails the PDF with its name.
-- **Speed:** about 35 seconds for a 750-page book.
-- **Close it first:** a PDF open in a viewer that locks it (Acrobat does) can't be replaced; the run says so.
 
 ## Manifest
 

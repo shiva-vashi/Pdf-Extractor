@@ -13,7 +13,6 @@ from pdf_extractor.services import inputs
 from pdf_extractor.services.exit_codes import ExitCode
 from pdf_extractor.core.exceptions import LlmError, PdfError
 from pdf_extractor.publishing.docx_book import DocxResult
-from pdf_extractor.publishing.pdf_book import PdfResult
 from support import FakeChooser, FakeExtractor, long_text
 
 CLEAN = long_text()
@@ -38,7 +37,6 @@ class CliTests(unittest.TestCase):
             "combine": {"enabled": False},
             "docx": {"enabled": False},
             "html": {"enabled": False},
-            "pdf": {"enabled": False, "fonts_dir": None},
             "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                     "model": "m", "timeout_seconds": 5, "only_on_conflict": True},
         }), encoding="utf-8")
@@ -214,65 +212,14 @@ class CliTests(unittest.TestCase):
             self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--docx"), ExitCode.FAILED)
         self.assertIn("docx.fail", self.events())
 
-    def fake_pdf(self, folder: Path, book_id: str, sizes: dict, fonts_dir: Path | None) -> PdfResult:  # type: ignore[type-arg]
-        path = folder / f"{book_id}.pdf"
-        path.write_bytes(b"%PDF")
-        self.pdf_calls.append((book_id, (folder / "combined.txt").read_text("utf-8"), fonts_dir))
-        return PdfResult(path=path, pages=1, font_size=10.0, shrunk_pages=[1], links=2, bookmarks=3)
-
-    def run_pdf(self, *args: str, extractors: list | None = None) -> int:  # type: ignore[type-arg]
-        self.pdf_calls: list[tuple[str, str, Path | None]] = []
+    def test_html_failure_fails_the_run_but_the_word_file_is_still_written(self) -> None:
         self.docx_calls = []
-        with mock.patch.object(tasks, "write_pdf", side_effect=self.fake_pdf), \
+        with mock.patch.object(tasks, "write_html", side_effect=PdfError("can't replace one.html")), \
                 mock.patch.object(tasks, "write_docx", side_effect=self.fake_docx), \
                 mock.patch.object(tasks, "pdf_page_sizes", return_value={}):
-            return self.run_cli(*args, extractors=extractors)
-
-    def test_pdf_is_off_by_default(self) -> None:
-        self.assertEqual(self.run_pdf(str(self.books / "one.pdf")), ExitCode.OK)
-        self.assertEqual(self.pdf_calls, [])
-
-    def test_pdf_flag_writes_the_combined_text_then_the_pdf_without_the_word_file(self) -> None:
-        self.assertEqual(self.run_pdf(str(self.books / "one.pdf"), "--pdf"), ExitCode.OK)
-        self.assertEqual(self.pdf_calls, [("one", f"--- page 1 ---\n{CLEAN.strip()}\n", None)])
-        self.assertEqual(self.docx_calls, [])
-        self.assertIn("pdf.done", self.events())
-
-    def test_pdf_and_word_file_together_and_the_configured_fonts_folder(self) -> None:
-        data = json.loads(self.config.read_text("utf-8"))
-        data["pdf"] = {"enabled": True, "fonts_dir": "fonts"}
-        self.config.write_text(json.dumps(data), encoding="utf-8")
-        self.assertEqual(self.run_pdf(str(self.books / "one.pdf"), "--docx"), ExitCode.OK)
-        self.assertEqual((len(self.docx_calls), len(self.pdf_calls)), (1, 1))
-        self.assertEqual(self.pdf_calls[0][2], self.root / "fonts")
-        self.run_pdf(str(self.books / "one.pdf"), "--no-pdf")
-        self.assertEqual(self.pdf_calls, [])
-
-    def test_pdf_only_keeps_an_edited_combined_text(self) -> None:
-        self.run_cli(str(self.books / "one.pdf"), "--book-id", "gita", "--combine")
-        self.combined("gita").write_text("--- page 1 ---\nedited\n", encoding="utf-8")
-        extractor = FakeExtractor("pymupdf", [CLEAN])
-        code = self.run_pdf(str(self.books / "one.pdf"), "--pdf-only", "--book-id", "gita", extractors=[extractor])
-        self.assertEqual(code, ExitCode.OK)
-        self.assertEqual((extractor.calls, self.pdf_calls), (0, [("gita", "--- page 1 ---\nedited\n", None)]))
-
-    def test_docx_only_and_pdf_only_together(self) -> None:
-        self.run_cli(str(self.books / "one.pdf"))
-        self.assertEqual(self.run_pdf(str(self.books / "one.pdf"), "--docx-only", "--pdf-only"), ExitCode.OK)
-        self.assertEqual((len(self.docx_calls), len(self.pdf_calls)), (1, 1))
-
-    def test_no_pdf_when_the_combined_text_fails(self) -> None:
-        self.assertEqual(self.run_pdf(str(self.books / "one.pdf"), "--pdf-only"), ExitCode.FAILED)
-        self.assertEqual(self.pdf_calls, [])
-
-    def test_pdf_failure_fails_the_run_but_the_word_file_is_still_written(self) -> None:
-        self.docx_calls = []
-        with mock.patch.object(tasks, "write_pdf", side_effect=PdfError("font file(s) pala.ttf not found")), \
-                mock.patch.object(tasks, "write_docx", side_effect=self.fake_docx), \
-                mock.patch.object(tasks, "pdf_page_sizes", return_value={}):
-            self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--docx", "--pdf"), ExitCode.FAILED)
+            self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--docx", "--html"), ExitCode.FAILED)
         self.assertEqual(len(self.docx_calls), 1)
-        self.assertIn("pdf.fail", self.events())
+        self.assertIn("html.fail", self.events())
 
     def html_file(self, book: str = "one") -> Path:
         return self.root / "out" / book / f"{book}.html"
