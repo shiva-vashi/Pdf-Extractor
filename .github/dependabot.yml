@@ -1,12 +1,20 @@
+# All version updates (pip and GitHub Actions) arrive as one pull request to `stage`.
+# Dependabot reads this file from the default branch, so changes take effect once they reach `main`.
 version: 2
+
+multi-ecosystem-groups:
+  all-dependencies:
+    target-branch: stage
+    schedule:
+      interval: weekly
+
 updates:
   - package-ecosystem: pip
     directory: /
-    target-branch: stage
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: all-dependencies
+
   - package-ecosystem: github-actions
     directory: /
-    target-branch: stage
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: all-dependencies

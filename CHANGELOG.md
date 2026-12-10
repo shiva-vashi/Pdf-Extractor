@@ -5,6 +5,11 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- `SECURITY.md` (private reporting through GitHub security advisories), bug and feature issue forms with
+  blank issues turned off, and an OpenSSF Scorecard workflow (`scorecard.yml`, weekly and on pushes to `main`,
+  results in code scanning). README shows build, Scorecard and license badges.
+- Dependabot sends all weekly version updates (pip and GitHub Actions) as one grouped pull request to `stage`,
+  instead of one pull request per package.
 - GitHub repository setup: MIT `LICENSE`, `CONTRIBUTING.md` (the `stage` → `main` flow and the branch
   rulesets), `.gitattributes`, `CODEOWNERS`, a pull request template and Dependabot (pip and Actions, targeting
   `stage`).
