@@ -4,18 +4,17 @@ version: 2
 
 multi-ecosystem-groups:
   all-dependencies:
+    target-branch: stage
     schedule:
       interval: weekly
 
 updates:
   - package-ecosystem: pip
     directory: /
-    target-branch: stage
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies
 
   - package-ecosystem: github-actions
     directory: /
-    target-branch: stage
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies
