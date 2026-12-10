@@ -1,6 +1,7 @@
 # Development and test tooling. Not needed to run the extractor. The unit tests use only the standard library
 # and fake every extractor, so they run without the PDF libraries above.
 #   pip install -r requirements-dev.txt
+-c constraints.txt
 pytest>=9.2,<10
 pytest-cov>=7.1,<8
 coverage>=7.18

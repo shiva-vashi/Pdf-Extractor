@@ -1,6 +1,6 @@
 # Output format
 
-> [Docs](../INDEX.md) › Reference › Output format · Last updated: 2026-12-09
+> [Docs](../INDEX.md) › Reference › Output format · Last updated: 2026-12-10
 
 Written to `<output_dir>/<book_id>/`:
 
@@ -22,7 +22,8 @@ Written to `<output_dir>/<book_id>/`:
     {
       "id": "pymupdf",
       "library": "pymupdf",
-      "text": "…",
+      "text": null,
+      "same_as_winner": true,
       "score": 0.9731,
       "components": { "script_validity": 1.0, "completeness": 1.0, "agreement": 0.9120 }
     }
@@ -40,7 +41,7 @@ Written to `<output_dir>/<book_id>/`:
 | `llm` | `null` when the LLM wasn't asked. Otherwise `provider`, `model`, `choice` (the ID, or `null`) and `fallback_reason` (empty when the choice was used). |
 | `flags` | Any of `no_text_layer`, `ocr_deferred`, `extractors_disagree`. |
 
-Candidates keep their normalized text, so a reviewer can compare what each library produced.
+Each candidate has `same_as_winner`. When it is `true` the candidate's `text` is `null`: its text is exactly the winner's, so it is stored once, in `winner.text`. A candidate that differs keeps its own normalized text, so a reviewer can compare what each library produced. On pages without a text layer every candidate keeps its (empty) text.
 
 ## Manifest
 

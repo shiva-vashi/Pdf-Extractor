@@ -5,6 +5,26 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Changed
+- Much faster on dense digital PDFs: a 100-page test book went from about 2 minutes to 2.5 seconds. Identical candidate texts no longer run `difflib`, and each pair of
+  candidates is compared once per page instead of three times (score and conflict check share the result).
+  pdfplumber reads long books in parallel page ranges, using the new `workers` setting (0 = one per CPU core).
+  The script check uses one compiled regex instead of a per-character range scan.
+- Page files store each distinct text once: a candidate identical to the winner has `"text": null` and
+  `"same_as_winner": true` (new field). Output for a typical page is about a quarter of its former size.
+- Pages without a text layer are logged at debug level, with one `book.no_text_layer` warning per book that lists
+  the pages as ranges, instead of a warning per page.
+- PDFs in a folder are found by extension in any case (`.PDF` too) and sorted ignoring case, the same on
+  Windows, Linux and macOS.
+- Config paths expand `~` as well as environment variables.
+- `constraints.txt` pins exact versions of every dependency (`scripts/freeze_constraints.py` regenerates it).
+- CI runs on Windows, Ubuntu and macOS with Python 3.11 and 3.14. The required check is now `All tests`.
+- `run.ps1` and `scripts/setup-env.ps1` also work in PowerShell 7 on Linux and macOS.
+
+### Fixed
+- A run crashed, skipping the remaining books, when a book name outside the console code page (Devanagari, for
+  example) was printed while output was redirected (Task Scheduler, `> file`). The console is now UTF-8.
+- Two PDFs that map to the same book folder (`My Book.pdf` and `My_Book.pdf`, or names differing only in case)
+  silently overwrote each other. The run now stops with a usage error naming them.
 - Dependencies raised to their latest releases: pymupdf 2.2, pdfplumber 0.11.11, pypdf 7.3.1; dev tools pytest 9.2
   (`<10`), pytest-cov 7.1 (`<8`), coverage 7.18, ruff 0.17.6, mypy 2.4.1. CI uses `actions/checkout@v7` and
   `actions/setup-python@v7`.
@@ -12,6 +32,7 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
+- `run.sh` and `scripts/setup-env.sh` for Linux and macOS.
 - `input_dir` setting: the folder of PDFs to read when the command line names none, so `.\run.ps1` with no
   path processes every PDF in it. `null` in `config.json`; set it per machine in `config.local.json`. A path
   given on the command line still wins. No path and no `input_dir` is a usage error (exit code 2).

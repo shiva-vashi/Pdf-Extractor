@@ -49,6 +49,20 @@ def book_id_for(pdf_path: Path) -> str:
     return re.sub(r"\s+", "_", safe_name(pdf_path.stem))
 
 
+def page_ranges_text(pages: list[int]) -> str:
+    """Sorted page numbers as compact ranges: [1, 2, 3, 7, 9, 10] -> "1-3, 7, 9-10"."""
+    parts: list[str] = []
+    start = prev = None
+    for page in [*sorted(pages), None]:
+        if start is not None and prev is not None and (page is None or page != prev + 1):
+            parts.append(str(start) if start == prev else f"{start}-{prev}")
+            start = None
+        if page is not None and start is None:
+            start = page
+        prev = page
+    return ", ".join(parts)
+
+
 def text_chars(text: str) -> int:
     return sum(1 for ch in text if not ch.isspace())
 
@@ -145,8 +159,8 @@ def process_book(pdf_path: Path, settings: Settings, extractors: list[Extractor]
             continue
         if result.winner is None:
             summary.no_text_layer_pages.append(page_no)
-            pctx.warning("page.no_text_layer", "no text layer on this page; OCR is deferred", "fallback",
-                         output=str(path))
+            pctx.debug("page.no_text_layer", "no text layer on this page; OCR is deferred", "fallback",
+                       output=str(path))
         else:
             summary.text_layer_pages += 1
         if result.llm is not None:
@@ -154,6 +168,11 @@ def process_book(pdf_path: Path, settings: Settings, extractors: list[Extractor]
             summary.llm_fallbacks += 0 if result.llm.choice else 1
         pctx.debug("page.write", "page written", "success", output=str(path))
 
+    if summary.no_text_layer_pages:
+        # One warning per book rather than one per page: a scanned book would otherwise print a line per page.
+        bctx.warning("book.no_text_layer",
+                     f"{len(summary.no_text_layer_pages)} of {page_count} pages have no text layer; OCR is deferred",
+                     "fallback", pages=page_ranges_text(summary.no_text_layer_pages))
     ms = (time.perf_counter() - started) * 1000
     write_manifest(settings.output_dir, book, _manifest(summary, settings, ctx))
     bctx.info("book.done", f"book {pdf_path.name} done", "success" if summary.ok else "failure", duration_ms=ms,

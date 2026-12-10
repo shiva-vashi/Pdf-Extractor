@@ -6,7 +6,7 @@ from unittest import mock
 
 from core.exceptions import LlmError, PdfError
 from output import page_path
-from pipeline import FLAG_DISAGREE, FLAG_NO_TEXT, book_id_for, process_book
+from pipeline import FLAG_DISAGREE, FLAG_NO_TEXT, book_id_for, page_ranges_text, process_book
 from support import FakeChooser, FakeExtractor, context, long_text, settings_for
 
 CLEAN = long_text()
@@ -68,6 +68,21 @@ class ProcessBookTests(unittest.TestCase):
         self.assertEqual(page["method"], "no_text_layer")
         self.assertIn(FLAG_NO_TEXT, page["flags"])
         self.assertIn("ocr_deferred", page["flags"])
+
+    def test_pages_without_text_layer_give_one_book_warning_not_one_per_page(self) -> None:
+        extractors = [FakeExtractor("pymupdf", ["", CLEAN, "", ""]), FakeExtractor("pdfplumber", ["", CLEAN, "", ""])]
+        with self.assertLogs("pdf_extractor", level="DEBUG") as logs:
+            summary = process_book(self.pdf, self.settings(), extractors, None, context())
+        self.assertEqual(summary.no_text_layer_pages, [1, 3, 4])
+        warnings = [r.getMessage() for r in logs.records if r.levelname == "WARNING"]
+        self.assertEqual(warnings, ["3 of 4 pages have no text layer; OCR is deferred"])
+        book_warning = next(r for r in logs.records if r.levelname == "WARNING")
+        self.assertEqual(book_warning.event["metadata"]["pages"], "1, 3-4")  # type: ignore[attr-defined]
+
+    def test_page_ranges_text_compacts_runs(self) -> None:
+        self.assertEqual(page_ranges_text([10, 9, 1, 2, 3, 7]), "1-3, 7, 9-10")
+        self.assertEqual(page_ranges_text([5]), "5")
+        self.assertEqual(page_ranges_text([]), "")
 
     def test_text_below_min_text_chars_counts_as_no_text_layer(self) -> None:
         extractors = [FakeExtractor("pymupdf", ["Page 1"]), FakeExtractor("pdfplumber", ["Page 1"])]

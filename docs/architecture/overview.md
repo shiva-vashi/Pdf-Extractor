@@ -1,6 +1,6 @@
 # Architecture overview
 
-> [Docs](../INDEX.md) › Architecture · Last updated: 2026-12-09
+> [Docs](../INDEX.md) › Architecture · Last updated: 2026-12-10
 
 ```text
 main.py            CLI: arguments, logging setup, run loop, exit codes
@@ -16,9 +16,11 @@ utilities/files.py safe names, JSON read, atomic JSON write
 
 ## Flow
 
-1. `main.py` loads settings, configures logging, and collects PDFs.
+1. `main.py` loads settings, configures logging, and collects PDFs. Two PDFs that would share a book folder stop
+   the run before anything is written.
 2. For each book, `pipeline.process_book` runs every extractor over the whole PDF. Extractors that fail are logged
-   and skipped. If none succeeds, the book fails.
+   and skipped. If none succeeds, the book fails. pdfplumber, the slow one, splits a long book into page ranges
+   read by `workers` processes in parallel.
 3. For each page: normalize, score, check the text layer, check for a conflict, optionally ask the LLM, and write
    `page-NNNN.json`.
 4. The manifest is written, and the book summary is logged and printed.

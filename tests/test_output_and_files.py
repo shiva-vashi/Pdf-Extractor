@@ -64,6 +64,16 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(doc["flags"], ["extractors_disagree"])
         self.assertEqual(doc["candidates"][0]["components"], {"script_validity": 1.0})
 
+    def test_candidate_text_equal_to_the_winner_is_not_repeated(self) -> None:
+        winner = Candidate(id="pymupdf", library="pymupdf", text="same", score=0.9)
+        twin = Candidate(id="pypdf", library="pypdf", text="same", score=0.9)
+        other = Candidate(id="pdfplumber", library="pdfplumber", text="different", score=0.5)
+        result = PageResult("book", "book.pdf", 1, (winner, twin, other), winner, "score", True)
+        doc = json.loads(write_page(self.root, result).read_text(encoding="utf-8"))
+        self.assertEqual(doc["winner"]["text"], "same")
+        self.assertEqual([(c["text"], c["same_as_winner"]) for c in doc["candidates"]],
+                         [(None, True), (None, True), ("different", False)])
+
     def test_page_without_winner_serializes_null(self) -> None:
         empty = PageResult("book", "book.pdf", 1, (), None, "no_text_layer", False, None,
                            ("no_text_layer", "ocr_deferred"))

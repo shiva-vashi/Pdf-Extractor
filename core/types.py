@@ -67,7 +67,17 @@ class PageResult:
                 "score": round(self.winner.score, 4),
                 "text": self.winner.text,
             },
-            "candidates": [c.to_dict() for c in self.candidates],
+            "candidates": [self._candidate_dict(c) for c in self.candidates],
             "llm": None if self.llm is None else self.llm.to_dict(),
             "flags": list(self.flags),
         }
+
+    def _candidate_dict(self, cand: Candidate) -> dict[str, Any]:
+        """A candidate whose text equals the winner's carries `"text": null` and `"same_as_winner": true`, so the
+        page file holds each distinct text once (on most digital pages all candidates agree)."""
+        out = cand.to_dict()
+        same = self.winner is not None and cand.text == self.winner.text
+        out["same_as_winner"] = same
+        if same:
+            out["text"] = None
+        return out

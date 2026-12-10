@@ -1,6 +1,6 @@
 # Scoring and winner selection
 
-> [Docs](../INDEX.md) › Reference › Scoring · Last updated: 2026-12-09
+> [Docs](../INDEX.md) › Reference › Scoring · Last updated: 2026-12-10
 
 Every enabled extractor reads every page. The raw text is normalized, then each candidate is scored. Scores are
 written to the page file, so every decision can be checked later.
@@ -24,7 +24,7 @@ Each component is between 0 and 1.
 |---|---|
 | `script_validity` | Of the non-whitespace characters, the share that are ASCII, Latin-1 and Latin Extended (IAST diacritics), Devanagari (U+0900–097F and its extensions), or general punctuation. Replacement characters (U+FFFD), private-use characters and any other script count against it. Empty text scores 1. |
 | `completeness` | The candidate's length divided by the longest candidate's length on the page, capped at 1. |
-| `agreement` | The mean `difflib` similarity to each other candidate. With only one candidate it is 0. |
+| `agreement` | The mean `difflib` similarity to each other candidate. With only one candidate it is 0. Identical texts score 1 without running `difflib`, and each pair is compared once per page; the conflict check reuses those values. `difflib` is quadratic in the text length, so this saves most of the run time on dense pages. |
 
 ## 3. Score
 

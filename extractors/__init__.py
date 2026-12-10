@@ -14,19 +14,20 @@ from extractors.pdfplumber_extractor import PdfPlumberExtractor
 from extractors.pymupdf_extractor import PyMuPdfExtractor
 from extractors.pypdf_extractor import PyPdfExtractor
 
-_BUILDERS: dict[str, Callable[[], Extractor]] = {
-    "pymupdf": PyMuPdfExtractor,
+_BUILDERS: dict[str, Callable[[int], Extractor]] = {
+    "pymupdf": lambda workers: PyMuPdfExtractor(),
     "pdfplumber": PdfPlumberExtractor,
-    "pypdf": PyPdfExtractor,
+    "pypdf": lambda workers: PyPdfExtractor(),
 }
 
 
-def build_extractors(names: tuple[str, ...] | list[str]) -> list[Extractor]:
-    """One extractor per name, in the order given (that order is the score tie-break)."""
+def build_extractors(names: tuple[str, ...] | list[str], workers: int = 1) -> list[Extractor]:
+    """One extractor per name, in the order given (that order is the score tie-break). `workers` is how many
+    processes an extractor may use for one book; only pdfplumber, the slow one, uses more than one."""
     out: list[Extractor] = []
     for name in names:
         builder = _BUILDERS.get(name)
         if builder is None:
             raise ConfigError(f"unknown extractor: {name}")
-        out.append(builder())
+        out.append(builder(workers))
     return out

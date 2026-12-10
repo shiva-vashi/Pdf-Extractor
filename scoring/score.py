@@ -8,8 +8,9 @@ Each component is in [0, 1]. The weights come from config.json and are normalize
 from __future__ import annotations
 
 import difflib
-import unicodedata
+import re
 from collections.abc import Sequence
+from functools import lru_cache
 
 from core.types import Candidate
 
@@ -25,7 +26,8 @@ _VALID_RANGES: tuple[tuple[int, int], ...] = (
     (0x1E00, 0x1EFF),  # Latin Extended Additional (IAST dots and macrons)
     (0x2000, 0x206F),  # General punctuation (quotes, dashes, ellipsis)
 )
-_WHITESPACE_CATEGORIES = ("Z",)
+_NOT_VALID = re.compile("[^" + "".join(f"\\U{lo:08X}-\\U{hi:08X}" for lo, hi in _VALID_RANGES) + "]")
+_WHITESPACE = re.compile(r"\s+")
 
 
 def script_validity(text: str) -> float:
@@ -34,18 +36,11 @@ def script_validity(text: str) -> float:
     Replacement characters (U+FFFD), private-use characters and characters from unexpected scripts count
     against it. Returns 1.0 for an empty text, so an empty candidate is scored by the other components.
     """
-    counted = 0
-    valid = 0
-    for ch in text:
-        if ch.isspace() or unicodedata.category(ch) in _WHITESPACE_CATEGORIES:
-            continue
-        counted += 1
-        code = ord(ch)
-        if code == 0xFFFD or 0xE000 <= code <= 0xF8FF:
-            continue
-        if any(lo <= code <= hi for lo, hi in _VALID_RANGES):
-            valid += 1
-    return 1.0 if counted == 0 else valid / counted
+    visible = _WHITESPACE.sub("", text)
+    if not visible:
+        return 1.0
+    # U+FFFD and the private-use area lie outside every valid range, so they count as invalid here too.
+    return 1.0 - len(_NOT_VALID.findall(visible)) / len(visible)
 
 
 def completeness(text: str, longest: int) -> float:
@@ -55,11 +50,25 @@ def completeness(text: str, longest: int) -> float:
     return min(1.0, len(text) / longest)
 
 
+@lru_cache(maxsize=64)
+def _ratio(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def similarity(a: str, b: str) -> float:
+    """difflib's ratio (0 to 1) of two texts. Identical texts are 1.0 without running difflib, and each pair is
+    computed once per page: the cache serves the agreement score and the conflict check alike, in either order.
+    difflib is quadratic in the text length, so on a dense page this is most of the run time."""
+    if a == b:
+        return 1.0
+    return _ratio(a, b) if a <= b else _ratio(b, a)
+
+
 def agreement(text: str, others: Sequence[str]) -> float:
-    """Mean similarity (difflib ratio, 0 to 1) to the other candidates. 0 when there are none to compare."""
+    """Mean similarity (0 to 1) to the other candidates. 0 when there are none to compare."""
     if not others:
         return 0.0
-    ratios = [difflib.SequenceMatcher(None, text, other, autojunk=False).ratio() for other in others]
+    ratios = [similarity(text, other) for other in others]
     return sum(ratios) / len(ratios)
 
 
@@ -71,7 +80,7 @@ def pairwise_min_agreement(texts: Sequence[str]) -> float:
     worst = 1.0
     for i, a in enumerate(non_empty):
         for b in non_empty[i + 1:]:
-            worst = min(worst, difflib.SequenceMatcher(None, a, b, autojunk=False).ratio())
+            worst = min(worst, similarity(a, b))
     return worst
 
 

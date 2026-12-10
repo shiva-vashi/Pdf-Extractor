@@ -21,6 +21,7 @@ environment on first use and reinstalls packages only when `requirements.txt` ch
 .\run.ps1                                          # every PDF in input_dir (set in config.local.json)
 .\run.ps1 "D:\Books\gita.pdf" --out D:\Books\extracted
 .\run.ps1 "D:\Books" --llm                         # a folder of PDFs, with the Ollama chooser on
+./run.sh ~/Books                                   # Linux, macOS
 ```
 
 To prepare or repair the environment on its own, see [docs/guides/environment.md](docs/guides/environment.md):

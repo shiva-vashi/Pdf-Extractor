@@ -45,6 +45,7 @@ class Settings:
     output_dir: Path
     log_dir: Path
     min_text_chars: int
+    workers: int  # processes an extractor may use for one book; 0 in the config means one per CPU core
     extractors: tuple[str, ...]
     scoring: ScoringSettings
     llm: LlmSettings
@@ -66,7 +67,7 @@ class Settings:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
-        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "extractors", "scoring", "llm")
+        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "llm")
         missing = [k for k in required if k not in data]
         if missing:
             raise ConfigError(f"config is missing: {', '.join(missing)}")
@@ -83,6 +84,7 @@ class Settings:
             output_dir=_path(data["output_dir"], base),
             log_dir=_path(data["log_dir"], base),
             min_text_chars=min_chars,
+            workers=_workers(data["workers"]),
             extractors=extractors,
             scoring=scoring,
             llm=llm,
@@ -103,8 +105,15 @@ def _merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
 def _path(value: Any, base: Path) -> Path:
     if not isinstance(value, str) or not value:
         raise ConfigError("output_dir and log_dir must be non-empty paths")
-    path = Path(os.path.expandvars(value))
+    path = Path(os.path.expanduser(os.path.expandvars(value)))
     return path if path.is_absolute() else base / path
+
+
+def _workers(value: Any) -> int:
+    """workers: 0 for one per CPU core, otherwise that many processes (1 turns parallel reading off)."""
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ConfigError("workers must be a whole number, 0 (one per CPU core) or more")
+    return value or (os.cpu_count() or 1)
 
 
 def _optional_path(value: Any, base: Path) -> Path | None:

@@ -9,8 +9,9 @@
 #>
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-& (Join-Path $root "scripts\setup-env.ps1")
+& (Join-Path (Join-Path $root "scripts") "setup-env.ps1")
 if (-not $?) { exit 1 }
-$python = Join-Path $root ".venv\Scripts\python.exe"
+$onWindows = ($PSVersionTable.PSEdition -eq "Desktop") -or $IsWindows
+$python = if ($onWindows) { Join-Path $root ".venv\Scripts\python.exe" } else { Join-Path $root ".venv/bin/python" }
 & $python (Join-Path $root "main.py") @args
 exit $LASTEXITCODE

@@ -16,13 +16,15 @@ concurrency:
 
 jobs:
   test:
-    name: Test (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11"]
+        # Windows is the main platform; the oldest and newest supported Python on each OS.
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python-version: ["3.11", "3.14"]
     steps:
       - name: Check out code
         uses: actions/checkout@v7
@@ -46,3 +48,14 @@ jobs:
 
       - name: Enforce coverage gate
         run: python -m coverage report
+
+  # One stable check for the branch rulesets to require, whatever the matrix above contains.
+  all-tests:
+    name: All tests
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every matrix job passed
+        run: test "${{ needs.test.result }}" = "success"

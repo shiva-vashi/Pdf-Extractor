@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from config import Settings
 from core.exceptions import ConfigError
@@ -56,6 +57,25 @@ class SettingsLoadTests(unittest.TestCase):
         self.write("config.json", data)
         with self.assertRaisesRegex(ConfigError, "input_dir"):
             Settings.load(root=self.root)
+
+    def test_workers_zero_means_one_per_cpu_core(self) -> None:
+        self.write("config.json", base_config())
+        with mock.patch("config.os.cpu_count", return_value=12):
+            self.assertEqual(Settings.load(root=self.root).workers, 12)
+        self.write("config.local.json", {"workers": 3})
+        self.assertEqual(Settings.load(root=self.root).workers, 3)
+
+    def test_workers_must_be_zero_or_more(self) -> None:
+        data = base_config()
+        data["workers"] = -1
+        self.write("config.json", data)
+        with self.assertRaisesRegex(ConfigError, "workers"):
+            Settings.load(root=self.root)
+
+    def test_home_directory_is_expanded_in_paths(self) -> None:
+        self.write("config.json", base_config())
+        self.write("config.local.json", {"output_dir": "~/extracted"})
+        self.assertEqual(Settings.load(root=self.root).output_dir, Path.home() / "extracted")
 
     def test_relative_paths_resolve_against_the_project_root(self) -> None:
         self.write("config.json", base_config())

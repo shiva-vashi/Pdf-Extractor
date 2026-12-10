@@ -10,8 +10,9 @@
 | `main` | Released code. | Pull request from `stage` only |
 
 Both branches are protected by repository rulesets: no direct pushes, no force pushes, no deletion, a pull
-request with one approving review (stale approvals dismissed, conversations resolved) and a passing
-`Test (Python 3.11)` check that is up to date with the target branch.
+request with one approving review (stale approvals dismissed, conversations resolved) and a passing `All tests`
+check that is up to date with the target branch. `All tests` passes when every CI job passes: Windows, Ubuntu
+and macOS, each on Python 3.11 and 3.14.
 
 Organization admins can bypass these rules and push to `stage` or `main` directly. Everyone else goes through a
 pull request.

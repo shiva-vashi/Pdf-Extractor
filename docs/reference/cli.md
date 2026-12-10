@@ -2,7 +2,7 @@
 
 > [Docs](../INDEX.md) › Reference › CLI · Last updated: 2026-12-10
 
-Run it through `.\run.ps1` or `run.bat`, which take the same arguments and use the project's `.venv`
+Run it through `.\run.ps1` or `run.bat` (Windows) or `./run.sh` (Linux, macOS), which take the same arguments and use the project's `.venv`
 ([Environment and running](../guides/environment.md)).
 
 ```text
@@ -12,7 +12,7 @@ python main.py [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id
 
 | Argument | Meaning |
 |---|---|
-| `PATH` | A PDF file, or a folder: every `*.pdf` directly in it (not recursive), sorted by name. Optional: with no `PATH`, the run reads `input_dir` from the config ([Configuration](configuration.md)). A `PATH` on the command line always wins. |
+| `PATH` | A PDF file, or a folder: every `.pdf` file directly in it (not recursive; the extension in any case, so `.PDF` too), sorted by name ignoring case, the same on every OS. Optional: with no `PATH`, the run reads `input_dir` from the config ([Configuration](configuration.md)). A `PATH` on the command line always wins. |
 | `--out DIR` | Output folder. Default: `output_dir` in config. |
 | `--log-dir DIR` | Log folder. Default: `log_dir` in config. |
 | `--config FILE` | A config file to use instead of `config.json`. `config.local.json` is still read from the project root. |
@@ -27,7 +27,10 @@ python main.py [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id
 |---|---|
 | 0 | Every page of every book was written. |
 | 1 | At least one book couldn't be read, or at least one page failed. The rest still ran. |
-| 2 | Usage or configuration error: bad config, no PDFs found, a missing path, no `PATH` and no `input_dir`, or `--book-id` with several PDFs. Nothing was processed. |
+| 2 | Usage or configuration error: bad config, no PDFs found, a missing path, no `PATH` and no `input_dir`, two PDFs that would share a book folder (`My Book.pdf` and `My_Book.pdf`, or `Gita.pdf` and `gita.pdf`), or `--book-id` with several PDFs. Nothing was processed. |
 
 The console prints one summary line per book, for example
 `gita: 120 pages, 118 with text, 2 without text layer (OCR deferred), 0 failed -> output\books\gita`.
+
+The console is written as UTF-8, so book names in any script print correctly even when the output is redirected
+to a file or captured by Task Scheduler.

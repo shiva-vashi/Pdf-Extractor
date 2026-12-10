@@ -25,7 +25,7 @@ from core.events import LogContext, configure_logging, new_run_id, shutdown_logg
 from core.exceptions import ConfigError, PdfError
 from extractors import build_extractors
 from llm import build_chooser
-from pipeline import BookSummary, process_book
+from pipeline import BookSummary, book_id_for, process_book
 
 OK, FAILED, USAGE = 0, 1, 2
 
@@ -52,7 +52,10 @@ def collect_pdfs(paths: list[str]) -> list[Path]:
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
-            pdfs.extend(sorted(p for p in path.glob("*.pdf") if p.is_file()))
+            # Match the extension and sort by name case-insensitively, so every OS finds the same files in the same
+            # order (glob and Path ordering are case-sensitive on Linux and macOS, case-insensitive on Windows).
+            found = (p for p in path.iterdir() if p.suffix.lower() == ".pdf" and p.is_file())
+            pdfs.extend(sorted(found, key=lambda p: (p.name.casefold(), p.name)))
         elif path.is_file():
             pdfs.append(path)
         else:
@@ -69,6 +72,24 @@ def input_paths(args: argparse.Namespace, settings: Settings) -> list[str]:
     return [str(settings.input_dir)]
 
 
+def duplicate_book_ids(pdfs: list[Path]) -> dict[str, list[str]]:
+    """Book IDs that two or more of `pdfs` would share, with their files. Compared case-insensitively, because
+    the book folders would collide on Windows and macOS. Without this check the later book overwrites the earlier."""
+    seen: dict[str, list[Path]] = {}
+    for pdf in pdfs:
+        seen.setdefault(book_id_for(pdf).casefold(), []).append(pdf)
+    return {book_id_for(paths[0]): [str(p) for p in paths] for paths in seen.values() if len(paths) > 1}
+
+
+def use_utf8_console() -> None:
+    """Write the console as UTF-8. When stdout or stderr is redirected (Task Scheduler, `> file`), Windows
+    Python uses the ANSI code page, and printing a Devanagari book name would raise UnicodeEncodeError."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 def apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
     changes: dict[str, Any] = {}
     if args.out:
@@ -81,6 +102,7 @@ def apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
 
 
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_console()
     args = build_parser().parse_args(argv)
 
     try:
@@ -116,10 +138,16 @@ def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
     if args.book_id and len(pdfs) != 1:
         ctx.error("run.usage", "--book-id needs exactly one PDF", pdfs=len(pdfs))
         return USAGE
+    clashes = duplicate_book_ids(pdfs) if not args.book_id else {}
+    if clashes:
+        listed = "; ".join(f"{book}: {', '.join(files)}" for book, files in clashes.items())
+        ctx.error("run.usage", f"these PDFs would write to the same book folder, rename one of each: {listed}",
+                  book_ids=clashes)
+        return USAGE
 
     ctx.info("run.start", f"{len(pdfs)} PDF(s) to extract", output_dir=str(settings.output_dir),
              extractors=list(settings.extractors), llm_enabled=settings.llm.enabled)
-    extractors = build_extractors(settings.extractors)
+    extractors = build_extractors(settings.extractors, settings.workers)
     if chooser is None:
         ctx.info("llm.disabled", "LLM chooser is off; the top score decides every page")
 

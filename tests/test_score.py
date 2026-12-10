@@ -1,4 +1,6 @@
+import difflib
 import unittest
+from unittest import mock
 
 from core.types import Candidate
 from scoring.score import (
@@ -8,6 +10,7 @@ from scoring.score import (
     pick_winner,
     score_candidates,
     script_validity,
+    similarity,
 )
 
 WEIGHTS = {"script_validity": 0.40, "completeness": 0.30, "agreement": 0.30}
@@ -131,6 +134,45 @@ class PairwiseAgreementTests(unittest.TestCase):
     def test_fewer_than_two_non_empty_is_full_agreement(self) -> None:
         self.assertEqual(pairwise_min_agreement(["abc", ""]), 1.0)
         self.assertEqual(pairwise_min_agreement([]), 1.0)
+
+
+
+def _reference_script_validity(text: str) -> float:
+    """The original character-by-character implementation, kept to prove the regex version gives the same result."""
+    ranges = ((0x20, 0x7E), (0xA0, 0x24F), (0x900, 0x97F), (0x1CD0, 0x1CFF), (0xA8E0, 0xA8FF), (0x1E00, 0x1EFF),
+              (0x2000, 0x206F))
+    counted = valid = 0
+    for ch in text:
+        if ch.isspace():
+            continue
+        counted += 1
+        code = ord(ch)
+        if code == 0xFFFD or 0xE000 <= code <= 0xF8FF:
+            continue
+        if any(lo <= code <= hi for lo, hi in ranges):
+            valid += 1
+    return 1.0 if counted == 0 else valid / counted
+
+
+class FastPathTests(unittest.TestCase):
+    def test_script_validity_matches_the_reference_implementation(self) -> None:
+        samples = ["धर्मक्षेत्रे कुरुक्षेत्रे", "ātman\u00a0brahman", "a\u3000b\u2003c", "x\ufffdy\ue000z",
+                   "Привет мир", "日本語 text", "\u1cd0\ua8e0\u2026 ok", "", "   \n\t"]
+        for text in samples:
+            self.assertAlmostEqual(script_validity(text), _reference_script_validity(text), msg=repr(text))
+
+    def test_identical_texts_skip_difflib(self) -> None:
+        with mock.patch("difflib.SequenceMatcher") as matcher:
+            self.assertEqual(similarity("same text", "same text"), 1.0)
+            matcher.assert_not_called()
+
+    def test_each_pair_is_compared_once_in_either_order(self) -> None:
+        a, b = "the soul is eternal unique-pair-1", "the soul is eternal unique-pair-2"
+        with mock.patch("difflib.SequenceMatcher", wraps=difflib.SequenceMatcher) as matcher:
+            first = similarity(a, b)
+            self.assertEqual(similarity(b, a), first)
+            self.assertEqual(pairwise_min_agreement([a, b]), first)
+            self.assertEqual(matcher.call_count, 1)
 
 
 if __name__ == "__main__":

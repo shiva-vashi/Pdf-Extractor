@@ -1,6 +1,6 @@
 # Logging
 
-> [Docs](../INDEX.md) › Operations › Logging · Last updated: 2026-12-09
+> [Docs](../INDEX.md) › Operations › Logging · Last updated: 2026-12-10
 
 Every run gets a run ID (`YYYYMMDD-HHMMSS-xxxx`). Every event carries it, plus the book ID and page where they apply.
 
@@ -23,7 +23,8 @@ The console shows INFO and up (WARNING and up with `-q`, DEBUG with `-v`).
 | `extract.pages` | info | One extractor read the book, with duration, pages and characters. |
 | `extract.fail` | error | One extractor failed. Its traceback is logged when the error wasn't expected. |
 | `page.decided` | info | The winner and method for a page. |
-| `page.no_text_layer` | warning | A page without a text layer (OCR deferred). |
+| `book.no_text_layer` | warning | Once per book: how many pages have no text layer (OCR deferred), with their numbers as ranges such as `1-3, 7`. |
+| `page.no_text_layer` | debug | A page without a text layer. Debug, so a scanned book doesn't print a warning per page. |
 | `page.fail` | error | A page couldn't be decided or written. Logged with its traceback. |
 | `llm.choose` | info | An LLM choice, with duration. |
 | `llm.fallback` | warning | The LLM failed or chose an unknown ID, and the top score was kept. |

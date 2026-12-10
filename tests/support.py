@@ -54,6 +54,7 @@ def settings_for(root: Path, **overrides: Any) -> Settings:
         "output_dir": "out",
         "log_dir": "logs",
         "min_text_chars": 20,
+        "workers": 1,
         "extractors": {"enabled": ["pymupdf", "pdfplumber"]},
         "scoring": {"weights": dict(WEIGHTS), "conflict_threshold": 0.95},
         "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",

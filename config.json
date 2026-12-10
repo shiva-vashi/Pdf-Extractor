@@ -3,6 +3,7 @@
   "output_dir": "output/books",
   "log_dir": "logs",
   "min_text_chars": 20,
+  "workers": 0,
   "extractors": {
     "enabled": ["pymupdf", "pdfplumber", "pypdf"]
   },

@@ -24,7 +24,7 @@ class CliTests(unittest.TestCase):
         (self.books / "notes.txt").write_text("not a pdf", encoding="utf-8")
         self.config = self.root / "config.json"
         self.config.write_text(json.dumps({
-            "input_dir": None, "output_dir": "out", "log_dir": "logs", "min_text_chars": 20,
+            "input_dir": None, "output_dir": "out", "log_dir": "logs", "min_text_chars": 20, "workers": 1,
             "extractors": {"enabled": ["pymupdf", "pdfplumber"]},
             "scoring": {"weights": {"script_validity": 0.4, "completeness": 0.3, "agreement": 0.3},
                         "conflict_threshold": 0.95},
@@ -144,6 +144,31 @@ class CliTests(unittest.TestCase):
         (self.root / "config.local.json").write_text(json.dumps({"input_dir": str(self.root / "nope")}),
                                                      encoding="utf-8")
         self.assertEqual(self.run_cli(), cli.USAGE)
+
+    def test_upper_case_pdf_extension_is_collected_on_every_os(self) -> None:
+        (self.books / "THREE.PDF").write_bytes(b"%PDF-fake")
+        self.assertEqual([p.name for p in cli.collect_pdfs([str(self.books)])], ["one.pdf", "THREE.PDF", "two.pdf"])
+
+    def test_pdfs_that_share_a_book_id_are_a_usage_error(self) -> None:
+        other = self.root / "other"
+        other.mkdir()
+        (other / "My Book.pdf").write_bytes(b"%PDF-fake")
+        (other / "My_Book.pdf").write_bytes(b"%PDF-fake")
+        clashes = cli.duplicate_book_ids(cli.collect_pdfs([str(other)]))
+        self.assertEqual(list(clashes), ["My_Book"])
+        self.assertEqual(self.run_cli(str(other)), cli.USAGE)
+        self.assertFalse((self.root / "out" / "My_Book").exists())
+
+    def test_book_ids_clash_case_insensitively(self) -> None:
+        self.assertEqual(list(cli.duplicate_book_ids([Path("a/Gita.pdf"), Path("b/gita.pdf")])), ["Gita"])
+        self.assertEqual(cli.duplicate_book_ids([Path("a/one.pdf"), Path("a/two.pdf")]), {})
+
+    def test_console_is_switched_to_utf8(self) -> None:
+        out, err = mock.Mock(), mock.Mock()
+        with mock.patch.object(cli.sys, "stdout", out), mock.patch.object(cli.sys, "stderr", err):
+            cli.use_utf8_console()
+        out.reconfigure.assert_called_once_with(encoding="utf-8", errors="backslashreplace")
+        err.reconfigure.assert_called_once_with(encoding="utf-8", errors="backslashreplace")
 
     def test_collect_pdfs_is_sorted_and_non_recursive(self) -> None:
         nested = self.books / "sub"
