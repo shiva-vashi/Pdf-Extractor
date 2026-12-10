@@ -39,6 +39,15 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
+- The Word file is set like a printed book. Contents entries link to their chapters, with dotted leaders to
+  right-aligned page numbers. Chapter headings are bold and centred in Word's Heading 1 style (Heading 2 for
+  lettered sub-entries), so they show in the navigation pane and become PDF bookmarks. Prose is justified (its
+  lines joined so Word wraps it); verses and lists keep their lines; Devanagari verses and verse ranges are
+  centred. Each book page is a Word section, with its running header (the chapter title) in the Word header and
+  its printed page number in the footer. Pages fill like print: the book's text size can now go up to 11 pt (all
+  but 5% of pages must fit, was 2%), and a well-filled page's line spacing opens up to fill the page. Found from
+  the text by the new `book_structure.py`, for any book with a contents page; on the test book all 82 contents
+  entries link to their headings, pages are about 90% full, and the page count still matches the PDF.
 - Optional Word file: `<book_id>/<book_id>.docx`, `combined.txt` as editable text with one Word page per book
   page at the PDF's page size, so page numbers match the PDF. Palatino Linotype for English and IAST, Nirmala UI
   for Devanagari; one font size per book, with the rare overfull page set smaller so no page spills onto the next.

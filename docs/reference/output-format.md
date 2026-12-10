@@ -75,14 +75,42 @@ It is rebuilt from the page files every time, so edits made to page files show u
 ## Word file
 
 An editable Word copy of `combined.txt`, laid out page per page: each book page starts a new Word page at the
-PDF's page size, so Word's page numbers match the PDF's. The `--- page N ---` marker lines are dropped, and each
-page keeps its line breaks, so verses stay verses. Blank lines start new paragraphs.
+PDF's page size, so Word's page numbers match the PDF's. The `--- page N ---` marker lines are dropped and blank
+lines start new paragraphs.
+
+It is set like a printed book (`book_structure.py` reads the structure from the text, for any book):
+
+- **Contents:** the page that says "Contents" near its top, and the pages after it that are mostly entries such
+  as `3. Unique Graces in Life 3 8`. Each entry is a link to its chapter (Ctrl+click in Word, a plain click in a
+  PDF saved from Word), with a dotted leader to its right-aligned page number. An entry without a page number
+  (a part with lettered sub-entries) points where the next entry does.
+- **Chapter headings:** an entry's printed page number is turned into a PDF page through the page numbers printed
+  at the foot of the pages (the page printed with that number, else the book's usual offset). Its heading is the
+  line near the top of that page, or one page either side, that reads like the entry: one line or two, accents
+  and punctuation ignored. Headings are bold, centred and a little larger, in Word's Heading 1 style (Heading 2
+  for lettered sub-entries such as `(a) Annamaya kośa`), so they show in Word's navigation pane and become
+  bookmarks in a PDF saved from Word. A verse range under a heading, such as `(117-119)`, is centred too. If a
+  heading isn't found, its entry links to the top of its page; if the page can't be placed, the entry has no link.
+- **Body:** prose is justified. A prose paragraph's lines (full lines of at least 40 characters, none much shorter
+  than the rest) are joined with spaces and Word wraps them; the scans have no words split over lines. Lists,
+  short lines (a title page) and transliterated verses ending in their number, such as `(117)`, keep their line
+  breaks and stay left-aligned. Devanagari verses are centred.
+- **Running headers and page numbers:** a page's first line is its running header when it starts at least three
+  pages (the book's title) or reads like a contents entry (the chapter's title). A last line that is just a number
+  (`184`, `xii`) is the page number. Each book page is a Word section of its own, so the running header goes in
+  that page's Word header (small, italic, centred) and the page number in its footer (small, centred), exactly as
+  printed; a page without them has an empty header or footer.
+- A book without a contents page gets the body, running header and page number styling, and no headings or links.
 
 - **Fonts:** scanned PDFs carry no fonts, so the text uses Palatino Linotype (close to most printed books, and it
   has the IAST marks) and Nirmala UI for Devanagari. Both ship with Windows.
-- **Size:** one size for the whole book, the largest of 10, 9.5, 9, 8.5 or 8 pt at which all but 2% of the pages
-  fit on one Word page. Those few pages are set smaller on their own (logged as `smaller_text_pages`), so no page
-  runs onto the next and shifts the rest. Line spacing is fixed, a little wider for Devanagari.
+- **Size:** one size for the whole book, the largest of 11, 10.5, 10, 9.5, 9, 8.5 or 8 pt at which all but 5% of
+  the pages fit on one Word page. Those few pages are set smaller on their own (logged as `smaller_text_pages`), so
+  no page runs onto the next and shifts the rest. Headings count at their larger size; prose counts with room for
+  word wrapping; the header and footer take no room from the text.
+- **Spacing:** line spacing is fixed, a little wider for Devanagari. A page whose text fills at least half the page
+  has its line spacing and paragraph gaps opened up (by at most 1.35 times) so the text fills the page as in print,
+  instead of stopping half way. A shorter page, such as a chapter's last, keeps the normal spacing.
 - **Edits:** fix OCR mistakes in `combined.txt`, then run `--docx-only`: it keeps your edited `combined.txt` and
   rebuilds only the Word file. Edits made in Word itself are lost when the file is rebuilt.
 - **Close it first:** Windows can't replace a `.docx` that is open in Word; the run says so and leaves the old file.

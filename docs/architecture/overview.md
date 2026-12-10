@@ -12,7 +12,8 @@ ocr/               tesseract.py (tesserocr, parallel page ranges), __init__.py (
 llm/               ollama.py (HTTP, stdlib only), __init__.py (factory, fallback)
 output.py          page and manifest paths and writes
 combine.py         combined.txt rebuilt from a book's page files
-docx_book.py       .docx from combined.txt: one Word page per book page, font size fitted per book
+book_structure.py  contents, chapter headings, running headers and page numbers found in combined.txt
+docx_book.py       .docx from combined.txt: one Word page per book page, font size fitted per book, set like a book
 core/              events.py (LogContext, ECS JSON), types.py, protocols.py, exceptions.py
 utilities/files.py safe names, JSON read, atomic JSON write
 ```
