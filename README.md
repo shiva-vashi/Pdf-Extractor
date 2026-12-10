@@ -33,7 +33,7 @@ To prepare or repair the environment on its own, see [docs/guides/environment.md
 
 ```powershell
 .\scripts\setup-env.ps1 -Dev                       # plus pytest, ruff, mypy
-.\.venv\Scripts\python -m unittest discover -s tests
+.\.venv\Scripts\python -m pytest tests
 ```
 
 Tests need no PDF libraries and no LLM server.

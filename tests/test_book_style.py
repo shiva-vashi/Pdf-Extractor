@@ -1,8 +1,8 @@
 import unittest
 
-import book_style
-from book_structure import ENTRY, FOLIO, HEADING, RUNNING, Para
-from book_style import book_font_size, fit_size, flows, shown
+from pdf_extractor.publishing import book_style
+from pdf_extractor.publishing.book_structure import ENTRY, FOLIO, HEADING, RUNNING, Para
+from pdf_extractor.publishing.book_style import book_font_size, fit_size, flows, shown
 
 BOOK = (391.0, 607.0)
 TOP = book_style.FONT_SIZES_PT[0]  # the largest book size

@@ -2,8 +2,8 @@ import difflib
 import unittest
 from unittest import mock
 
-from core.types import Candidate
-from scoring.score import (
+from pdf_extractor.core.types import Candidate
+from pdf_extractor.scoring.score import (
     agreement,
     completeness,
     pairwise_min_agreement,

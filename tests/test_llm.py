@@ -5,11 +5,11 @@ import urllib.error
 from typing import Any
 from unittest import mock
 
-from config import LlmSettings
-from core.exceptions import LlmError
-from core.types import Candidate
-from llm import build_chooser, choose_candidate
-from llm.ollama import MAX_CHARS_PER_CANDIDATE, OllamaChooser, build_prompt, parse_choice
+from pdf_extractor.config import LlmSettings
+from pdf_extractor.core.exceptions import LlmError
+from pdf_extractor.core.types import Candidate
+from pdf_extractor.llm import build_chooser, choose_candidate
+from pdf_extractor.llm.ollama import MAX_CHARS_PER_CANDIDATE, OllamaChooser, build_prompt, parse_choice
 from support import FakeChooser, context
 
 IDS = ["pymupdf", "pdfplumber"]

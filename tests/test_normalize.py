@@ -1,6 +1,6 @@
 import unittest
 
-from scoring.normalize import normalize
+from pdf_extractor.scoring.normalize import normalize
 
 
 class NormalizeTests(unittest.TestCase):

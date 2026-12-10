@@ -1,0 +1,103 @@
+{
+  // Terminal > Run Task. Every task uses the project's .venv (run "Set up environment" once first).
+  // Ctrl+Shift+B runs "Check all" (the same checks as CI); "Test" is the default test task.
+  "version": "2.0.0",
+  "options": {
+    "cwd": "${workspaceFolder}"
+  },
+  "tasks": [
+    {
+      "label": "Set up environment",
+      "detail": "Create or update .venv with the runtime and dev packages",
+      "type": "shell",
+      "windows": { "command": "${workspaceFolder}\\scripts\\setup-env.ps1 -Dev" },
+      "linux": { "command": "${workspaceFolder}/scripts/setup-env.sh --dev" },
+      "osx": { "command": "${workspaceFolder}/scripts/setup-env.sh --dev" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run extractor",
+      "detail": "python main.py -v on input_dir from config.local.json",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
+      "args": ["main.py", "-v"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Run extractor on a PDF or folder",
+      "detail": "python main.py <path> -v",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
+      "args": ["main.py", "${input:pdfPath}", "-v"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test",
+      "detail": "pytest tests",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
+      "args": ["-m", "pytest", "tests", "-q"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Test with coverage",
+      "detail": "coverage run -m pytest, then the 90% gate",
+      "type": "shell",
+      "command": "\"${workspaceFolder}/.venv/bin/python\" -m coverage run -m pytest tests -q && \"${workspaceFolder}/.venv/bin/python\" -m coverage report",
+      "windows": {
+        "command": "& '${workspaceFolder}\\.venv\\Scripts\\python.exe' -m coverage run -m pytest tests -q; if ($?) { & '${workspaceFolder}\\.venv\\Scripts\\python.exe' -m coverage report }"
+      },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Lint (ruff)",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
+      "args": ["-m", "ruff", "check", ".", "--output-format=concise"],
+      "problemMatcher": {
+        "owner": "ruff",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": {
+          "regexp": "^(.+?):(\\d+):(\\d+): (\\S+) (.*)$",
+          "file": 1, "line": 2, "column": 3, "code": 4, "message": 5
+        }
+      }
+    },
+    {
+      "label": "Type check (mypy)",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
+      "args": ["-m", "mypy"],
+      "problemMatcher": {
+        "owner": "mypy",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": {
+          "regexp": "^(.+?):(\\d+): (error|warning|note): (.*)$",
+          "file": 1, "line": 2, "severity": 3, "message": 4
+        }
+      }
+    },
+    {
+      "label": "Check all",
+      "detail": "Lint, type check, tests with coverage: what CI runs",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Lint (ruff)", "Type check (mypy)", "Test with coverage"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "pdfPath",
+      "type": "promptString",
+      "description": "A PDF file or a folder of PDFs"
+    }
+  ]
+}

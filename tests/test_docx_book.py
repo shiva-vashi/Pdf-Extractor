@@ -5,10 +5,10 @@ from unittest import mock
 
 import docx  # python-docx (requirements-dev.txt): these tests build and reopen real Word files
 
-import book_style
-import docx_book
-from core.exceptions import PdfError
-from docx_book import write_docx
+from pdf_extractor.publishing import book_style
+from pdf_extractor.publishing import docx_book
+from pdf_extractor.core.exceptions import PdfError
+from pdf_extractor.publishing.docx_book import write_docx
 
 BOOK = (391.0, 607.0)
 TOP = book_style.FONT_SIZES_PT[0]  # the largest book size

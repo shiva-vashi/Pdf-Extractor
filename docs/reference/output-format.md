@@ -80,8 +80,8 @@ An editable Word copy of `combined.txt`, laid out page per page: each book page 
 PDF's page size, so Word's page numbers match the PDF's. The `--- page N ---` marker lines are dropped and blank
 lines start new paragraphs.
 
-It is set like a printed book. `book_structure.py` reads the structure from the text, for any book, and
-`book_style.py` decides how it looks; the [PDF](#pdf) uses the same two, so both are set alike:
+It is set like a printed book. `publishing/book_structure.py` reads the structure from the text, for any book, and
+`publishing/book_style.py` decides how it looks; the [PDF](#pdf) uses the same two, so both are set alike:
 
 - **Contents:** the page that says "Contents" near its top, and the pages after it that are mostly entries such
   as `3. Unique Graces in Life 3 8`. Each entry is a link to its chapter (Ctrl+click in Word, a plain click in a

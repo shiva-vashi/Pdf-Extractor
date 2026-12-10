@@ -5,6 +5,14 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Changed
+- The code is now the `pdf_extractor` package under `src/`, in layered folders (`cli`, `services`, `pipeline`,
+  `storage`, `publishing`, `config`, ...); the project root keeps only `main.py`, config, scripts and docs.
+  `main.py` only reads the command line and calls `tasks.py`, which holds the two tasks (extract, rebuild
+  outputs) and wires their dependencies. The combined text, Word file and PDF are pluggable `BookOutput` steps.
+  `python main.py` and the run scripts work as before; `python -m pdf_extractor` works with `src` on the path.
+  Behavior, output and log events are unchanged. See [docs/architecture/overview.md](docs/architecture/overview.md).
+- `pytest.ini`, `mypy.ini`, `ruff.toml` and `.coveragerc` are merged into `pyproject.toml`.
+- `.vscode/tasks.json` adds tasks for setup, running, tests, coverage, lint, type check and "Check all".
 - Page files are written to a `pages` folder inside each book folder (`<book_id>/pages/page-0001.json`), so
   the book folder holds only `manifest.json`, `combined.txt` and the `.docx`. Move the page files of books
   extracted before this into `pages/` to use `--combine-only` or `--docx-only` on them.

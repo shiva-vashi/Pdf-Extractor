@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from config import Settings
-from core.exceptions import ConfigError
+from pdf_extractor.config import Settings
+from pdf_extractor.core.exceptions import ConfigError
 
 
 def base_config() -> dict:  # type: ignore[type-arg]
@@ -60,7 +60,7 @@ class SettingsLoadTests(unittest.TestCase):
 
     def test_workers_zero_means_one_per_cpu_core(self) -> None:
         self.write("config.json", base_config())
-        with mock.patch("config.os.cpu_count", return_value=12):
+        with mock.patch("pdf_extractor.config.settings.os.cpu_count", return_value=12):
             self.assertEqual(Settings.load(root=self.root).workers, 12)
         self.write("config.local.json", {"workers": 3})
         self.assertEqual(Settings.load(root=self.root).workers, 3)

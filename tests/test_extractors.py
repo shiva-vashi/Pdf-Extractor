@@ -5,9 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from core.exceptions import ConfigError, PdfError
-from extractors import build_extractors
-from extractors import pdfplumber_extractor as plumber
+from pdf_extractor.core.exceptions import ConfigError, PdfError
+from pdf_extractor.extractors import build_extractors
+from pdf_extractor.extractors import pdfplumber_extractor as plumber
 
 
 class RegistryTests(unittest.TestCase):

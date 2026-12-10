@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from combine import COMBINED_FILE, combine_book, page_files
-from core.exceptions import PdfError
+from pdf_extractor.storage.combine import COMBINED_FILE, combine_book, page_files
+from pdf_extractor.core.exceptions import PdfError
 
 
 class CombineTests(unittest.TestCase):

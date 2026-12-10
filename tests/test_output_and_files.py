@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.types import Candidate, LlmChoice, PageResult
-from output import book_dir, page_path, write_manifest, write_page
-from utilities.files import read_json, safe_name, write_json, write_text
+from pdf_extractor.core.types import Candidate, LlmChoice, PageResult
+from pdf_extractor.storage.layout import book_dir, page_path, write_manifest, write_page
+from pdf_extractor.utilities.files import read_json, safe_name, write_json, write_text
 
 
 class FilesTests(unittest.TestCase):
