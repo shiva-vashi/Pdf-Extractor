@@ -6,7 +6,7 @@
 #   scripts/setup-env.sh --dev        plus pytest, ruff, mypy
 #   scripts/setup-env.sh --force      reinstall even when nothing changed
 #   scripts/setup-env.sh --recreate   delete .venv and build it again
-#   scripts/setup-env.sh --python /usr/bin/python3.12
+#   scripts/setup-env.sh --python /usr/bin/python3.14
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"  # requirement files are named relative to the root, so a path with spaces can't split them
@@ -25,14 +25,14 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-is_311() { "$1" -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" 2>/dev/null; }
+is_supported() { "$1" -c "import sys; sys.exit(0 if sys.version_info >= (3, 14) else 1)" 2>/dev/null; }
 
 if [ "$recreate" = 1 ] && [ -d "$venv" ]; then echo "Removing $venv"; rm -rf "$venv"; fi
-if ! [ -x "$venv_python" ] || ! is_311 "$venv_python"; then
+if ! [ -x "$venv_python" ] || ! is_supported "$venv_python"; then
     rm -rf "$venv"
     if [ -z "$base" ]; then base=$(command -v python3 || command -v python || true); fi
-    [ -n "$base" ] || { echo "Python 3.11+ not found; pass --python /path/to/python3" >&2; exit 1; }
-    is_311 "$base" || { echo "$base is older than Python 3.11" >&2; exit 1; }
+    [ -n "$base" ] || { echo "Python 3.14+ not found; pass --python /path/to/python3" >&2; exit 1; }
+    is_supported "$base" || { echo "$base is older than Python 3.14" >&2; exit 1; }
     echo "Creating .venv with $base"
     "$base" -m venv "$venv"
 fi

@@ -42,7 +42,8 @@ Each run:
 
 | Situation | What setup-env does |
 |---|---|
-| `.venv` missing, or its Python is broken or older than 3.11 | Builds a new `.venv` from `python`, else `py -3` (Linux, macOS: `python3`, else `python`) |
+| `.venv` missing, or its Python is broken or older than 3.14 | Builds a new `.venv` from `python`, else the newest Python `py -0p` lists (Linux, macOS: `python3`, else `python`) |
+| Windows on ARM and `.venv` is not x64 | Rebuilds it with an x64 Python ([Windows on ARM](#windows-on-arm)) |
 | Requirement files unchanged since the last install | Nothing: prints `.venv is up to date` |
 | `requirements.txt`, `constraints.txt` (or, with `-Dev`, `requirements-dev.txt`) changed | Runs `pip install -r` for them |
 | A dev install already done, runtime requested | Nothing: the dev install covers it |
@@ -50,6 +51,28 @@ Each run:
 
 The record of the last good install is `.venv\.requirements.sha256`: a SHA-256 of each requirement file. `.venv`
 is gitignored.
+
+## Windows on ARM
+
+PyMuPDF and tesserocr publish no Windows ARM64 builds (for any Python version), so an ARM64 Python can't install
+them. On an ARM64 Windows machine, `setup-env.ps1` therefore builds `.venv` from an **x64** Python 3.14+, which
+Windows 11 runs under its built-in x64 emulation. Everything, including OCR, works there; nothing else changes.
+
+- It looks at `python` on PATH, then every interpreter `py -0p` lists, and uses the first x64 one.
+- An existing ARM64 `.venv` is deleted and rebuilt with x64 Python on the next run.
+- With no x64 Python installed it stops and says so. Install one per user, next to any ARM64 Python, from the
+  python.org **Windows installer (64-bit)**, `python-3.x.y-amd64.exe` (`winget` may refuse when an ARM64 build of
+  the same version is installed). Or pass it explicitly:
+
+```powershell
+.\scripts\setup-env.ps1 -Python "$env:LOCALAPPDATA\Programs\Python\Python314\python.exe"
+```
+
+If a run fails with "Access is denied" or "being used by another process" while `.venv` is rebuilt, a virus scan
+or VS Code is reading the new files: run it again.
+
+Other ARM machines need nothing special: Linux ARM64 (aarch64) gets native builds of every package. On macOS
+with Apple Silicon, pip builds tesserocr from source, which needs Tesseract first: `brew install tesseract`.
 
 ## Run checks in the environment
 

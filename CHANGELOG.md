@@ -18,6 +18,11 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   HTML from a browser instead. A `pdf` section left in a config is ignored.
 
 ### Changed
+- Python 3.14 or newer is required (was 3.11). `setup-env` rebuilds a `.venv` made with an older Python; mypy
+  and ruff check against 3.14.
+- Windows on ARM: `setup-env.ps1` (and so `run.ps1` / `run.bat`) builds `.venv` from an x64 Python, which
+  Windows runs under emulation, because PyMuPDF and tesserocr publish no Windows ARM64 builds. It finds one
+  through `py`, and rebuilds an existing ARM64 `.venv`. See [Environment](docs/guides/environment.md#windows-on-arm).
 - The code is now the `pdf_extractor` package under `src/`, in layered folders (`cli`, `services`, `pipeline`,
   `storage`, `publishing`, `config`, ...); the project root keeps only `main.py`, config, scripts and docs.
   `main.py` only reads the command line and calls `tasks.py`, which holds the two tasks (extract, rebuild
@@ -44,7 +49,7 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   Windows, Linux and macOS.
 - Config paths expand `~` as well as environment variables.
 - `constraints.txt` pins exact versions of every dependency (`scripts/freeze_constraints.py` regenerates it).
-- CI runs on Windows with Python 3.11 and 3.14 (Ubuntu and macOS are in the workflow, commented out). The
+- CI runs on Windows with Python 3.14 (Ubuntu and macOS are in the workflow, commented out). The
   required check is now `All tests`.
 - `run.ps1` and `scripts/setup-env.ps1` also work in PowerShell 7 on Linux and macOS.
 

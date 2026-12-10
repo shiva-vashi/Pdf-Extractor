@@ -5,7 +5,8 @@
     same for sh).
 
 .DESCRIPTION
-    - Creates .venv with Python 3.11+ if it is missing or broken.
+    - Creates .venv with Python 3.14+ if it is missing or broken. On Windows on ARM it must be x64 Python (run
+      under emulation), since PyMuPDF and tesserocr have no ARM64 builds; an ARM64 .venv is rebuilt.
     - Installs requirements.txt (and requirements-dev.txt with -Dev) only when those files changed since the
       last successful install. A hash of them is kept in .venv\.requirements.sha256.
     - -Force reinstalls even when nothing changed. -Recreate deletes .venv and builds it again.
@@ -31,6 +32,20 @@ $onWindows = ($PSVersionTable.PSEdition -eq "Desktop") -or $IsWindows
 $venvPython = if ($onWindows) { Join-Path $venv "Scripts\python.exe" } else { Join-Path $venv "bin/python" }
 $stamp = Join-Path $venv ".requirements.sha256"
 
+# PyMuPDF and tesserocr publish no Windows ARM64 wheels, so on Windows on ARM the venv uses x64 Python, which
+# Windows 11 runs under emulation. The registry gives the OS architecture even from an emulated x64 shell.
+$envKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+$needX64 = $onWindows -and ((Get-ItemProperty $envKey -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE -eq "ARM64")
+$check = "import sys; print(sys.version_info >= (3, 14))"
+if ($needX64) { $check = "import sys, sysconfig; print(sys.version_info >= (3, 14) and sysconfig.get_platform() == 'win-amd64')" }
+$requirement = if ($needX64) {
+    "Windows on ARM needs x64 Python 3.14+ (PyMuPDF and tesserocr have no ARM64 builds): install python-3.x.y-amd64.exe from python.org, or pass -Python C:\path\to\x64\python.exe"
+} else { "Python 3.14+ is required; pass -Python C:\path\to\python.exe" }
+
+function Test-Python([string]$exe) {
+    return (Test-Path $exe) -and ((& $exe -c $check 2>$null) -eq "True")
+}
+
 function Find-BasePython {
     if ($Python) { return $Python }
     if (-not $onWindows) {
@@ -38,12 +53,17 @@ function Find-BasePython {
             $cmd = Get-Command $name -ErrorAction SilentlyContinue
             if ($cmd) { return $cmd.Source }
         }
-        throw "Python 3.11+ not found; pass -Python /path/to/python3"
+        throw "Python 3.14+ not found; pass -Python /path/to/python3"
     }
+    $candidates = @()
     $cmd = Get-Command python -ErrorAction SilentlyContinue
-    if ($cmd -and $cmd.Source -notlike "*\WindowsApps\*") { return $cmd.Source }
-    if (Get-Command py -ErrorAction SilentlyContinue) { return (& py -3 -c "import sys; print(sys.executable)").Trim() }
-    throw "Python 3.11+ not found; pass -Python C:\path\to\python.exe"
+    if ($cmd -and $cmd.Source -notlike "*\WindowsApps\*") { $candidates += $cmd.Source }
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        # Every interpreter the launcher knows, newest first, so ARM64 machines can find an x64 one.
+        $candidates += & py -0p 2>$null | ForEach-Object { if ($_ -match "([A-Za-z]:\\.*python\.exe)\s*$") { $Matches[1] } }
+    }
+    foreach ($candidate in $candidates) { if (Test-Python $candidate) { return $candidate } }
+    throw "No suitable Python found. $requirement"
 }
 
 if ($Recreate -and (Test-Path $venv)) {
@@ -51,12 +71,10 @@ if ($Recreate -and (Test-Path $venv)) {
     Remove-Item -Recurse -Force $venv
 }
 
-$healthy = (Test-Path $venvPython) -and ((& $venvPython -c "import sys; print(sys.version_info >= (3, 11))" 2>$null) -eq "True")
-if (-not $healthy) {
+if (-not (Test-Python $venvPython)) {
     if (Test-Path $venv) { Remove-Item -Recurse -Force $venv }
     $base = Find-BasePython
-    $ok = (& $base -c "import sys; print(sys.version_info >= (3, 11))").Trim()
-    if ($ok -ne "True") { throw "$base is older than Python 3.11" }
+    if (-not (Test-Python $base)) { throw "$base is not suitable. $requirement" }
     Write-Host "Creating .venv with $base"
     & $base -m venv $venv
     if ($LASTEXITCODE -ne 0) { throw "python -m venv failed" }
