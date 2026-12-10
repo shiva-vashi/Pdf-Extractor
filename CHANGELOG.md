@@ -8,6 +8,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - Dependencies raised to their latest releases: pymupdf 2.2, pdfplumber 0.11.11, pypdf 7.3.1; dev tools pytest 9.2
   (`<10`), pytest-cov 7.1 (`<8`), coverage 7.18, ruff 0.17.6, mypy 2.4.1. CI uses `actions/checkout@v7` and
   `actions/setup-python@v7`.
+- The `main` and `stage` rulesets now let organization admins push directly; everyone else still needs a pull
+  request (`CONTRIBUTING.md`).
 
 ### Added
 - `SECURITY.md` (private reporting through GitHub security advisories), bug and feature issue forms with
