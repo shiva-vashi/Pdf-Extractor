@@ -3,4 +3,4 @@
 # local HTTP API with the standard library.
 pymupdf>=1.24
 pdfplumber>=0.11
-pypdf>=5.0
+pypdf>=7.3.0
