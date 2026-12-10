@@ -22,6 +22,9 @@
     "dpi": 300,
     "iast_fixes": true
   },
+  "combine": {
+    "enabled": false
+  },
   "llm": {
     "enabled": false,
     "provider": "ollama",

@@ -7,6 +7,8 @@ Usage:
     python main.py book.pdf --book-id gita-bhashya
     python main.py book.pdf --llm                # enable the LLM chooser for this run (Ollama)
     python main.py book.pdf --no-llm            # disable it, even when config.json enables it
+    python main.py book.pdf --combine            # also write <book>/combined.txt at the end of the book
+    python main.py --combine-only                # only rebuild combined.txt from existing page files (no OCR)
     python main.py --help
 
 Exit code: 0 every page of every book was written, 1 something failed (a book or a page), 2 bad usage or config.
@@ -20,13 +22,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from combine import combine_book
 from config import Settings
 from core.events import LogContext, configure_logging, new_run_id, shutdown_logging
 from core.exceptions import ConfigError, PdfError
 from extractors import build_extractors
 from llm import build_chooser
 from ocr import build_ocr
-from pipeline import BookSummary, book_id_for, process_book
+from pipeline import BookSummary, book_id_for, page_ranges_text, process_book
 
 OK, FAILED, USAGE = 0, 1, 2
 
@@ -42,6 +45,12 @@ def build_parser() -> argparse.ArgumentParser:
     llm = parser.add_mutually_exclusive_group()
     llm.add_argument("--llm", action="store_true", help="Enable the LLM chooser for this run")
     llm.add_argument("--no-llm", action="store_true", help="Disable the LLM chooser for this run")
+    combine = parser.add_mutually_exclusive_group()
+    combine.add_argument("--combine", action="store_true",
+                         help="Write combined.txt (the whole book, with page markers) for this run")
+    combine.add_argument("--no-combine", action="store_true", help="Don't write combined.txt for this run")
+    combine.add_argument("--combine-only", action="store_true",
+                         help="Only rebuild combined.txt from the page files already written; extract nothing")
     parser.add_argument("-v", "--verbose", action="store_true", help="Debug messages on the console")
     parser.add_argument("-q", "--quiet", action="store_true", help="Console shows only warnings and errors")
     return parser
@@ -99,6 +108,8 @@ def apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         changes["log_dir"] = Path(args.log_dir).resolve()
     if args.llm or args.no_llm:
         changes["llm"] = dataclasses.replace(settings.llm, enabled=bool(args.llm))
+    if args.combine or args.no_combine:
+        changes["combine"] = dataclasses.replace(settings.combine, enabled=bool(args.combine))
     return dataclasses.replace(settings, **changes) if changes else settings
 
 
@@ -146,6 +157,9 @@ def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
                   book_ids=clashes)
         return USAGE
 
+    if args.combine_only:
+        return combine_only(pdfs, args, settings, ctx)
+
     ctx.info("run.start", f"{len(pdfs)} PDF(s) to extract", output_dir=str(settings.output_dir),
              extractors=list(settings.extractors), llm_enabled=settings.llm.enabled)
     extractors = build_extractors(settings.extractors, settings.workers)
@@ -168,6 +182,41 @@ def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
             continue
         _report(summary)
         if not summary.ok:
+            exit_code = FAILED
+        if settings.combine.enabled and not combine(summary.output_dir / summary.book_id, summary.book_id, ctx):
+            exit_code = FAILED
+    return exit_code
+
+
+def combine(folder: Path, book_id: str, ctx: LogContext) -> bool:
+    """Write the book's combined.txt and report it. False (logged) when it couldn't be written."""
+    bctx = ctx.child(book_id=book_id)
+    try:
+        result = combine_book(folder)
+    except (PdfError, OSError) as exc:
+        bctx.error("combine.fail", f"couldn't write the combined text: {exc}", error=f"{type(exc).__name__}: {exc}")
+        return False
+    gaps = len(result.no_text_pages) + len(result.missing_pages) + len(result.unreadable_pages)
+    bctx.info("combine.done", f"combined text of {result.pages} pages written", "success", output=str(result.path),
+              pages=result.pages, text_pages=result.text_pages, no_text_pages=len(result.no_text_pages),
+              missing_pages=len(result.missing_pages), unreadable_pages=len(result.unreadable_pages))
+    if result.missing_pages or result.unreadable_pages:
+        bctx.warning("combine.gaps", "pages without a usable page file are marked in the combined text",
+                     "fallback", missing=page_ranges_text(result.missing_pages),
+                     unreadable=page_ranges_text(result.unreadable_pages))
+    print(f"{book_id}: combined text, {result.text_pages} of {result.pages} pages with text"
+          f"{f', {gaps} marked without' if gaps else ''} -> {result.path}")
+    return True
+
+
+def combine_only(pdfs: list[Path], args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
+    """Rebuild combined.txt for each book from the page files of an earlier run, without extracting anything."""
+    ctx.info("run.start", f"{len(pdfs)} book(s) to combine from existing page files",
+             output_dir=str(settings.output_dir))
+    exit_code = OK
+    for pdf in pdfs:
+        book_id = args.book_id if args.book_id else book_id_for(pdf)
+        if not combine(settings.output_dir / book_id, book_id, ctx):
             exit_code = FAILED
     return exit_code
 

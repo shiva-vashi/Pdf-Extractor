@@ -29,6 +29,7 @@ class CliTests(unittest.TestCase):
             "scoring": {"weights": {"script_validity": 0.4, "completeness": 0.3, "agreement": 0.3},
                         "conflict_threshold": 0.95},
             "ocr": {"enabled": False, "languages": "eng", "tessdata_dir": None, "dpi": 300, "iast_fixes": True},
+            "combine": {"enabled": False},
             "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                     "model": "m", "timeout_seconds": 5, "only_on_conflict": True},
         }), encoding="utf-8")
@@ -91,6 +92,62 @@ class CliTests(unittest.TestCase):
                   FakeExtractor("pdfplumber", error=PdfError("bad"))]
         code = self.run_cli(str(self.books / "one.pdf"), extractors=broken)
         self.assertEqual(code, cli.FAILED)
+
+    def events(self) -> list[str]:
+        lines = (self.root / "logs" / "events.jsonl").read_text("utf-8").splitlines()
+        return [json.loads(line)["event.action"] for line in lines]
+
+    def combined(self, book: str = "one") -> Path:
+        return self.root / "out" / book / "combined.txt"
+
+    def test_combined_text_is_off_by_default(self) -> None:
+        self.assertEqual(self.run_cli(str(self.books / "one.pdf")), cli.OK)
+        self.assertFalse(self.combined().exists())
+
+    def test_combine_flag_writes_the_combined_text_after_the_book(self) -> None:
+        self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--combine"), cli.OK)
+        self.assertEqual(self.combined().read_text("utf-8"), f"--- page 1 ---\n{CLEAN.strip()}\n")
+
+    def test_combine_from_config_and_no_combine_flag(self) -> None:
+        data = json.loads(self.config.read_text("utf-8"))
+        data["combine"]["enabled"] = True
+        self.config.write_text(json.dumps(data), encoding="utf-8")
+        self.run_cli(str(self.books / "one.pdf"), "--no-combine")
+        self.assertFalse(self.combined().exists())
+        self.run_cli(str(self.books / "one.pdf"))
+        self.assertTrue(self.combined().exists())
+
+    def test_combine_only_rebuilds_from_page_files_without_extracting(self) -> None:
+        self.run_cli(str(self.books / "one.pdf"))
+        page = self.root / "out" / "one" / "page-0001.json"
+        data = json.loads(page.read_text("utf-8"))
+        data["winner"]["text"] = "edited by hand"
+        page.write_text(json.dumps(data), encoding="utf-8")
+        extractor = FakeExtractor("pymupdf", [CLEAN])
+        self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--combine-only", extractors=[extractor]), cli.OK)
+        self.assertEqual(extractor.calls, 0)
+        self.assertEqual(self.combined().read_text("utf-8"), "--- page 1 ---\nedited by hand\n")
+
+    def test_combine_only_uses_the_book_id_flag(self) -> None:
+        self.run_cli(str(self.books / "one.pdf"), "--book-id", "gita")
+        self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--combine-only", "--book-id", "gita"), cli.OK)
+        self.assertTrue(self.combined("gita").exists())
+
+    def test_combine_only_without_extracted_pages_fails(self) -> None:
+        self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--combine-only"), cli.FAILED)
+        self.assertIn("combine.fail", self.events())
+
+    def test_combine_reports_missing_pages(self) -> None:
+        self.run_cli(str(self.books / "one.pdf"))
+        manifest = self.root / "out" / "one" / "manifest.json"
+        manifest.write_text(json.dumps({"pages": 3}), encoding="utf-8")
+        self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--combine-only"), cli.OK)
+        self.assertIn("combine.gaps", self.events())
+        self.assertIn("--- page 3 (missing) ---", self.combined().read_text("utf-8"))
+
+    def test_combine_flags_are_mutually_exclusive(self) -> None:
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            cli.build_parser().parse_args(["--combine", "--combine-only"])
 
     def test_llm_flag_enables_the_chooser(self) -> None:
         with mock.patch.object(cli, "build_chooser", return_value=None) as builder:

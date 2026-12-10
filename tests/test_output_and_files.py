@@ -5,7 +5,7 @@ from pathlib import Path
 
 from core.types import Candidate, LlmChoice, PageResult
 from output import book_dir, page_path, write_manifest, write_page
-from utilities.files import read_json, safe_name, write_json
+from utilities.files import read_json, safe_name, write_json, write_text
 
 
 class FilesTests(unittest.TestCase):
@@ -22,6 +22,12 @@ class FilesTests(unittest.TestCase):
     def test_safe_name_handles_reserved_names_and_empty(self) -> None:
         self.assertEqual(safe_name("CON"), "CON_")
         self.assertEqual(safe_name(" . "), "untitled")
+
+    def test_write_text_writes_utf8_with_unix_line_ends_and_no_temp_file(self) -> None:
+        target = Path(self._tmp.name) / "sub" / "combined.txt"
+        write_text(target, "धर्म\nviśuddha\n")
+        self.assertEqual(target.read_bytes(), "धर्म\nviśuddha\n".encode())
+        self.assertEqual([p.name for p in target.parent.iterdir()], ["combined.txt"])
 
     def test_write_json_round_trips_unicode_and_leaves_no_temp_file(self) -> None:
         target = self.root / "sub" / "x.json"

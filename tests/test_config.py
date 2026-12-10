@@ -77,6 +77,16 @@ class SettingsLoadTests(unittest.TestCase):
         self.write("config.local.json", {"output_dir": "~/extracted"})
         self.assertEqual(Settings.load(root=self.root).output_dir, Path.home() / "extracted")
 
+    def test_combine_is_off_by_default_and_validated(self) -> None:
+        self.write("config.json", base_config())
+        self.assertFalse(Settings.load(root=self.root).combine.enabled)
+        self.write("config.local.json", {"combine": {"enabled": True}})
+        self.assertTrue(Settings.load(root=self.root).combine.enabled)
+        for bad, message in (({"enabled": "yes"}, "combine.enabled"), (True, "combine must be an object")):
+            self.write("config.local.json", {"combine": bad})
+            with self.assertRaisesRegex(ConfigError, message):
+                Settings.load(root=self.root)
+
     def test_ocr_settings_load_and_validate(self) -> None:
         self.write("config.json", base_config())
         self.write("config.local.json", {"ocr": {"tessdata_dir": "tess"}})

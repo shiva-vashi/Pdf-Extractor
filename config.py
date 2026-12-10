@@ -49,6 +49,11 @@ class OcrSettings:
 
 
 @dataclass(frozen=True)
+class CombineSettings:
+    enabled: bool  # write <book_id>/combined.txt from the page files at the end of each book
+
+
+@dataclass(frozen=True)
 class Settings:
     input_dir: Path | None  # PDFs to read when the command line names none; None means paths are required
     output_dir: Path
@@ -58,6 +63,7 @@ class Settings:
     extractors: tuple[str, ...]
     scoring: ScoringSettings
     ocr: OcrSettings
+    combine: CombineSettings
     llm: LlmSettings
     root: Path = field(default=ROOT, repr=False)
 
@@ -77,7 +83,8 @@ class Settings:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
-        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "ocr", "llm")
+        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "ocr",
+                    "combine", "llm")
         missing = [k for k in required if k not in data]
         if missing:
             raise ConfigError(f"config is missing: {', '.join(missing)}")
@@ -98,6 +105,7 @@ class Settings:
             extractors=extractors,
             scoring=scoring,
             ocr=_ocr(data["ocr"], base),
+            combine=_combine(data["combine"]),
             llm=llm,
             root=base,
         )
@@ -189,6 +197,15 @@ def _ocr(value: Any, base: Path) -> OcrSettings:
         raise ConfigError("ocr.tessdata_dir must be a path or null")
     return OcrSettings(enabled=enabled, languages=languages.replace(" ", ""),
                        tessdata_dir=_path(tessdata, base) if tessdata else None, dpi=dpi, iast_fixes=iast)
+
+
+def _combine(value: Any) -> CombineSettings:
+    if not isinstance(value, dict):
+        raise ConfigError("combine must be an object")
+    enabled = value.get("enabled")
+    if not isinstance(enabled, bool):
+        raise ConfigError("combine.enabled must be true or false")
+    return CombineSettings(enabled=enabled)
 
 
 def _llm(value: Any) -> LlmSettings:

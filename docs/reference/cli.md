@@ -18,6 +18,8 @@ python main.py [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id
 | `--config FILE` | A config file to use instead of `config.json`. `config.local.json` is still read from the project root. |
 | `--book-id ID` | Folder name for the book. Only for exactly one PDF. Default: the file name without extension, spaces as `_`. |
 | `--llm` / `--no-llm` | Turn the LLM chooser on or off for this run, overriding `llm.enabled`. |
+| `--combine` / `--no-combine` | Write, or don't write, each book's `combined.txt` at the end of the book, overriding `combine.enabled`. |
+| `--combine-only` | Extract nothing: only rebuild `combined.txt` from the page files an earlier run wrote. Takes the same PDFs (or `input_dir`) and `--book-id` to find the book folders; a book with no page files fails the run (exit 1). Takes seconds, so use it after editing page files by hand. |
 | `-v` | Debug messages on the console. The log files always get everything. |
 | `-q` | The console shows only warnings and errors. |
 
@@ -31,6 +33,8 @@ python main.py [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id
 
 The console prints one summary line per book, for example
 `gita: 120 pages, 118 from the text layer, 1 by OCR, 1 without text, 0 failed -> output\books\gita`.
+With the combined text on, a second line follows:
+`gita: combined text, 119 of 120 pages with text, 1 marked without -> output\books\gita\combined.txt`.
 
 The console is written as UTF-8, so book names in any script print correctly even when the output is redirected
 to a file or captured by Task Scheduler.

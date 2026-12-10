@@ -26,6 +26,9 @@ The console shows INFO and up (WARNING and up with `-q`, DEBUG with `-v`).
 | `ocr.start` | info | OCR begins on a book's pages without a text layer, with their count. |
 | `ocr.progress` | info | About every 5% of the pages (at least every 20): pages done, time so far and an estimate of the time left. |
 | `ocr.pages` | info | OCR finished a book, with duration, engine and languages. |
+| `combine.done` | info | A book's `combined.txt` was written, with page counts and its path. |
+| `combine.gaps` | warning | Some pages had no page file or an unreadable one; they are marked `(missing)` or `(unreadable)` in the combined text. |
+| `combine.fail` | error | `combined.txt` couldn't be written (no page files, disk error). The run exits with 1. |
 | `ocr.fail` | error | OCR couldn't run or stopped part way (missing language files, engine error). Pages already read keep their text; the rest stay without text (`ocr_deferred`); the book carries on. |
 | `book.no_text` | warning | Once per book: how many pages have no text even after OCR (or with OCR off), with their numbers as ranges such as `1-3, 7`. |
 | `page.no_text` | debug | A page left without text. Debug, so a scanned book doesn't print a warning per page. |

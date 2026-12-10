@@ -11,6 +11,7 @@ scoring/           normalize.py, score.py (components, winner, pairwise agreemen
 ocr/               tesseract.py (tesserocr, parallel page ranges), __init__.py (factory)
 llm/               ollama.py (HTTP, stdlib only), __init__.py (factory, fallback)
 output.py          page and manifest paths and writes
+combine.py         combined.txt rebuilt from a book's page files
 core/              events.py (LogContext, ECS JSON), types.py, protocols.py, exceptions.py
 utilities/files.py safe names, JSON read, atomic JSON write
 ```
@@ -27,6 +28,8 @@ utilities/files.py safe names, JSON read, atomic JSON write
    processes (each loads the models once), and each `page-NNNN.json` is written as soon as its page is read, with
    progress logged. OCR text that clears `min_text_chars` becomes the page's winner (`method: ocr`).
 5. The manifest is written, and the book summary is logged and printed.
+6. When `combine.enabled` (or `--combine`) is on, `combined.txt` is rebuilt from the page files on disk, not
+   from memory, so `--combine-only` produces the same file without extracting again.
 
 ## Seams
 

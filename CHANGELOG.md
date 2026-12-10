@@ -36,6 +36,10 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
+- Optional combined text: `<book_id>/combined.txt`, the whole book with a `--- page N ---` marker before each
+  page's text (`(no text)`, `(missing)` or `(unreadable)` where there is none). Turned on by `combine.enabled`
+  (off by default) or `--combine`, off for one run with `--no-combine`. `--combine-only` rebuilds it from existing
+  page files without extracting or running OCR. Log events `combine.done`, `combine.gaps`, `combine.fail`.
 - VS Code workspace files: `.vscode/settings.json` (the `.venv` interpreter and pytest in the Testing panel),
   `extensions.json` (Python, Python Debugger, Ruff) and `launch.json` (debug the current test file, run `main.py`).
 - OCR for pages without a text layer (scanned books). Tesseract runs inside `.venv` through the new `tesserocr`

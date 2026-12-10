@@ -24,6 +24,9 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
     "dpi": 300,
     "iast_fixes": true
   },
+  "combine": {
+    "enabled": false
+  },
   "llm": {
     "enabled": false,
     "provider": "ollama",
@@ -50,6 +53,7 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
 | `ocr.tessdata_dir` | Folder with the language files. `null` uses the `TESSDATA_PREFIX` environment variable; set it per machine in `config.local.json`. |
 | `ocr.dpi` | Resolution the page is rendered at for OCR, 72 to 1200. 300 suits printed books. |
 | `ocr.iast_fixes` | Map look-alike letters Tesseract confuses with IAST (ş ņ ţ ḑ ļ ŗ) to the IAST dot-below letters (ṣ ṇ ṭ ḍ ḷ ṛ). |
+| `combine.enabled` | Write `<book_id>/combined.txt`, the whole book with page markers, at the end of each book. Off by default; `--combine` / `--no-combine` override it for one run. |
 | `llm.enabled` | Off by default. |
 | `llm.provider` | Only `ollama`. |
 | `llm.host`, `llm.model` | The Ollama server and the model name. |
