@@ -1,4 +1,4 @@
-"""The whole-book files written after a book's pages: combined.txt, then the .docx and the .pdf built from it.
+"""The whole-book files written after a book's pages: combined.txt, then the .docx, .html and .pdf built from it.
 
 Each output is one class with the same `write(book)` method, so a task runs a list of them and a new format is a
 new class. Each logs its own events, tells the reporter, and returns False (logged) when it couldn't be written.
@@ -15,6 +15,7 @@ from typing import Protocol
 from pdf_extractor.core.events import LogContext
 from pdf_extractor.core.exceptions import PdfError
 from pdf_extractor.publishing.docx_book import DocxResult
+from pdf_extractor.publishing.html_book import HtmlResult
 from pdf_extractor.publishing.pdf_book import PdfResult
 from pdf_extractor.services.reporting import Reporter
 from pdf_extractor.storage.combine import COMBINED_FILE, combine_book
@@ -22,6 +23,7 @@ from pdf_extractor.utilities.text import page_ranges_text
 
 PageSizes = dict[int, tuple[float, float]]
 DocxWriter = Callable[[Path, str, PageSizes], DocxResult]
+HtmlWriter = Callable[[Path, str, PageSizes], HtmlResult]
 PdfWriter = Callable[[Path, str, PageSizes, Path | None], PdfResult]
 PageSizeReader = Callable[[Path], PageSizes]
 
@@ -111,6 +113,35 @@ class WordFileOutput:
                   text_pages=result.text_pages, size_mb=round(result.path.stat().st_size / 2**20, 1),
                   font_size=result.font_size, smaller_text_pages=page_ranges_text(result.shrunk_pages))
         self._reporter.docx_written(book.book_id, result)
+        return True
+
+
+class HtmlFileOutput:
+    """<book>/<book>.html from combined.txt, set like the .docx; a browser prints it to PDF, shaping Devanagari
+    itself, so no package is needed."""
+
+    required = False
+
+    def __init__(self, ctx: LogContext, reporter: Reporter, write_html: HtmlWriter,
+                 page_sizes: PageSizeReader) -> None:
+        self._ctx = ctx
+        self._reporter = reporter
+        self._write_html = write_html
+        self._page_sizes = page_sizes
+
+    def write(self, book: Book) -> bool:
+        bctx = self._ctx.child(book_id=book.book_id)
+        started = time.perf_counter()
+        try:
+            result = self._write_html(book.folder, book.book_id, self._page_sizes(book.pdf))
+        except PdfError as exc:
+            bctx.error("html.fail", str(exc), error=str(exc))
+            return False
+        bctx.info("html.done", f"HTML of {result.pages} pages written", "success",
+                  duration_ms=(time.perf_counter() - started) * 1000, output=str(result.path), pages=result.pages,
+                  text_pages=result.text_pages, size_mb=round(result.path.stat().st_size / 2**20, 1),
+                  font_size=result.font_size, smaller_text_pages=page_ranges_text(result.shrunk_pages))
+        self._reporter.html_written(book.book_id, result)
         return True
 
 

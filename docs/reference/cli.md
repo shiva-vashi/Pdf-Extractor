@@ -21,6 +21,8 @@ python main.py [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id
 | `--combine` / `--no-combine` | Write, or don't write, each book's `combined.txt` at the end of the book, overriding `combine.enabled`. |
 | `--docx` / `--no-docx` | Write, or don't write, each book's `<book_id>.docx` (built from `combined.txt`, which is then written too), overriding `docx.enabled`. |
 | `--docx-only` | Extract nothing: only rebuild the `.docx` from the book's `combined.txt`, keeping any edits made to it (it is made first if missing). With `--combine-only` as well, `combined.txt` is rebuilt from the page files first. |
+| `--html` / `--no-html` | Write, or don't write, each book's `<book_id>.html` (built from `combined.txt`, which is then written too; print it from a browser to make a PDF), overriding `html.enabled`. |
+| `--html-only` | Extract nothing: only rebuild the `.html` from the book's `combined.txt`, keeping any edits made to it (it is made first if missing). Combines with the other `-only` flags. |
 | `--pdf` / `--no-pdf` | Write, or don't write, each book's `<book_id>.pdf` (built from `combined.txt`, which is then written too), overriding `pdf.enabled`. |
 | `--pdf-only` | Extract nothing: only rebuild the `.pdf` from the book's `combined.txt`, keeping any edits made to it (it is made first if missing). Combines with `--docx-only` and `--combine-only`. |
 | `--combine-only` | Extract nothing: only rebuild `combined.txt` from the page files an earlier run wrote. Takes the same PDFs (or `input_dir`) and `--book-id` to find the book folders; a book with no page files fails the run (exit 1). Takes seconds, so use it after editing page files by hand. |
@@ -37,9 +39,10 @@ python main.py [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id
 
 The console prints one summary line per book, for example
 `gita: 120 pages, 118 from the text layer, 1 by OCR, 1 without text, 0 failed -> output\books\gita`.
-With the combined text, the Word file or the PDF on, more lines follow:
+With the combined text, the Word file, the HTML or the PDF on, more lines follow:
 `gita: combined text, 119 of 120 pages with text, 1 marked without -> output\books\gita\combined.txt`
 `gita: Word file, 120 pages, 119 with text, 9.5 pt, 2 set smaller to fit -> output\books\gita\gita.docx`
+`gita: HTML, 120 pages, 9.5 pt, 2 set smaller to fit -> output\books\gita\gita.html (print it from a browser to make a PDF)`
 `gita: PDF, 120 pages, 9.5 pt, 1 set smaller to fit, 18 contents links, 18 bookmarks -> output\books\gita\gita.pdf`.
 
 The console is written as UTF-8, so book names in any script print correctly even when the output is redirected

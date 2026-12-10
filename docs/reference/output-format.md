@@ -11,6 +11,8 @@ Written to `<output_dir>/<book_id>/`:
   rebuilt with `--combine-only`). See [Combined text](#combined-text).
 - `<book_id>.docx`: `combined.txt` as an editable Word file, one Word page per book page, only when
   `docx.enabled` or `--docx` is on (or rebuilt with `--docx-only`). See [Word file](#word-file).
+- `<book_id>.html`: `combined.txt` set the same way as one HTML page, to print to PDF from any browser, only when
+  `html.enabled` or `--html` is on (or rebuilt with `--html-only`). See [HTML](#html).
 - `<book_id>.pdf`: `combined.txt` set the same way as a PDF, with contents links and chapter bookmarks, only
   when `pdf.enabled` or `--pdf` is on (or rebuilt with `--pdf-only`). See [PDF](#pdf).
 
@@ -117,6 +119,36 @@ It is set like a printed book. `publishing/book_structure.py` reads the structur
 - **Edits:** fix OCR mistakes in `combined.txt`, then run `--docx-only`: it keeps your edited `combined.txt` and
   rebuilds only the Word file. Edits made in Word itself are lost when the file is rebuilt.
 - **Close it first:** Windows can't replace a `.docx` that is open in Word; the run says so and leaves the old file.
+
+## HTML
+
+The same book as one HTML file, set from the same plan as the [Word file](#word-file) and the [PDF](#pdf): one
+printed page per book page at the source PDF's page size (CSS named pages), the same fonts and sizes, headings bold
+and centred, prose justified, the running header at the top and the page number at the foot of each page. It needs
+no package.
+
+- **To make a PDF:** open it in any browser, print (Ctrl+P), choose **Save as PDF** and keep the margins at
+  **Default**. The browser shapes Devanagari itself, so conjuncts and vowel signs come out right without
+  uharfbuzz; this is the easy route on machines where uharfbuzz won't install (Windows on ARM).
+- **Set like the printed page** (`publishing/page_roles.py`), from the text alone, for any book that follows
+  these conventions:
+  - the running header centred at the top; the page number at the foot on the outer edge (right on odd pages,
+    left on even ones, by the printed number);
+  - a verse as the Devanagari verse (left), its transliteration in italic with its number upright ("(13)"), and
+    its translation ("13." then the meaning in italic, justified); a one-line invocation ("॥ ॐ ॥") centred;
+  - prose justified with a first-line indent, except the first paragraph after a heading or verse block and a
+    paragraph that continues from the page before (the page before ran on, or it starts in lower case); a
+    paragraph that runs on to the next page has its last line justified too;
+  - the contents as a table: section label, title, the verses it covers (when the book lists them, with the
+    column headings above), and the page, each entry linked to its chapter. Without a verses column the title
+    has a dotted leader to the page.
+- **Measured in the browser:** the page sizes in the plan are estimates; when the file opens, a page whose text
+  runs past its bottom is tightened (its opened-up spacing first, then its text) until it fits, so every book
+  page stays one printed page. Chapters are `<h1>`/`<h2>` headings; whether they become PDF bookmarks depends on
+  the browser.
+- **Fonts:** Palatino Linotype, then Nirmala UI or Noto Serif/Sans Devanagari for Devanagari, from the fonts
+  installed on the machine that opens the file; nothing is embedded.
+- **Close it first:** a file another program has locked can't be replaced; the run says so.
 
 ## PDF
 

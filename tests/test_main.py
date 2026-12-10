@@ -37,6 +37,7 @@ class CliTests(unittest.TestCase):
             "ocr": {"enabled": False, "languages": "eng", "tessdata_dir": None, "dpi": 300, "iast_fixes": True},
             "combine": {"enabled": False},
             "docx": {"enabled": False},
+            "html": {"enabled": False},
             "pdf": {"enabled": False, "fonts_dir": None},
             "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                     "model": "m", "timeout_seconds": 5, "only_on_conflict": True},
@@ -272,6 +273,25 @@ class CliTests(unittest.TestCase):
             self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--docx", "--pdf"), ExitCode.FAILED)
         self.assertEqual(len(self.docx_calls), 1)
         self.assertIn("pdf.fail", self.events())
+
+    def html_file(self, book: str = "one") -> Path:
+        return self.root / "out" / book / f"{book}.html"
+
+    def test_html_flag_writes_the_combined_text_then_a_printable_html_file(self) -> None:
+        with mock.patch.object(tasks, "pdf_page_sizes", return_value={}):
+            self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--html"), ExitCode.OK)
+        self.assertTrue(self.combined().exists())
+        self.assertIn(CLEAN.split(".")[0], self.html_file().read_text("utf-8"))
+        self.assertIn("html.done", self.events())
+
+    def test_html_only_keeps_an_edited_combined_text(self) -> None:
+        self.run_cli(str(self.books / "one.pdf"), "--combine")
+        self.combined().write_text("--- page 1 ---\nedited by hand\n", encoding="utf-8")
+        extractor = FakeExtractor("pymupdf", [CLEAN])
+        with mock.patch.object(tasks, "pdf_page_sizes", return_value={}):
+            code = self.run_cli(str(self.books / "one.pdf"), "--html-only", extractors=[extractor])
+        self.assertEqual((code, extractor.calls), (ExitCode.OK, 0))
+        self.assertIn("edited by hand", self.html_file().read_text("utf-8"))
 
     def test_combine_flags_are_mutually_exclusive(self) -> None:
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):

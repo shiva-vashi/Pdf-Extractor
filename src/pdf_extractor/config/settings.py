@@ -59,6 +59,11 @@ class DocxSettings:
 
 
 @dataclass(frozen=True)
+class HtmlSettings:
+    enabled: bool  # write <book_id>/<book_id>.html from combined.txt, printable to PDF (also writes combined.txt)
+
+
+@dataclass(frozen=True)
 class PdfSettings:
     enabled: bool  # write <book_id>/<book_id>.pdf from combined.txt, page per page (also writes combined.txt)
     fonts_dir: Path | None  # where pala*.ttf and Nirmala.ttc are; None means Windows' font folder
@@ -76,6 +81,7 @@ class Settings:
     ocr: OcrSettings
     combine: CombineSettings
     docx: DocxSettings
+    html: HtmlSettings
     pdf: PdfSettings
     llm: LlmSettings
     root: Path = field(default=ROOT, repr=False)
@@ -97,7 +103,7 @@ class Settings:
     @classmethod
     def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
         required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "ocr",
-                    "combine", "docx", "pdf", "llm")
+                    "combine", "docx", "html", "pdf", "llm")
         missing = [k for k in required if k not in data]
         if missing:
             raise ConfigError(f"config is missing: {', '.join(missing)}")
@@ -120,6 +126,7 @@ class Settings:
             ocr=_ocr(data["ocr"], base),
             combine=_combine(data["combine"]),
             docx=_docx(data["docx"]),
+            html=_html(data["html"]),
             pdf=_pdf(data["pdf"], base),
             llm=llm,
             root=base,
@@ -230,6 +237,15 @@ def _docx(value: Any) -> DocxSettings:
     if not isinstance(enabled, bool):
         raise ConfigError("docx.enabled must be true or false")
     return DocxSettings(enabled=enabled)
+
+
+def _html(value: Any) -> HtmlSettings:
+    if not isinstance(value, dict):
+        raise ConfigError("html must be an object")
+    enabled = value.get("enabled")
+    if not isinstance(enabled, bool):
+        raise ConfigError("html.enabled must be true or false")
+    return HtmlSettings(enabled=enabled)
 
 
 def _pdf(value: Any, base: Path) -> PdfSettings:

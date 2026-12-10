@@ -28,6 +28,9 @@
   "docx": {
     "enabled": false
   },
+  "html": {
+    "enabled": false
+  },
   "pdf": {
     "enabled": false,
     "fonts_dir": null

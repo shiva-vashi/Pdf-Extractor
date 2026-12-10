@@ -4,6 +4,14 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+- `html.enabled` / `--html` / `--html-only`: each book as `<book_id>.html`, set from the same plan as the Word
+  file and PDF, one printed page per book page. Print it from any browser (Save as PDF) to get a PDF with
+  correctly shaped Devanagari and no package at all: the easy route where uharfbuzz won't install.
+  It follows the printed page: page numbers on the outer edge, verses with italic transliteration and
+  translation, indented prose, the contents as a table with its verses column, and each page tightened in the
+  browser until its text fits.
+
 ### Changed
 - The code is now the `pdf_extractor` package under `src/`, in layered folders (`cli`, `services`, `pipeline`,
   `storage`, `publishing`, `config`, ...); the project root keeps only `main.py`, config, scripts and docs.

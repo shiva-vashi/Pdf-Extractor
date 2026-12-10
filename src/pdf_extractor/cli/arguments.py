@@ -34,6 +34,12 @@ def build_parser() -> argparse.ArgumentParser:
     docx.add_argument("--no-docx", action="store_true", help="Don't write the .docx for this run")
     docx.add_argument("--docx-only", action="store_true",
                       help="Only rebuild the .docx from the book's combined.txt (made first if missing); extract nothing")
+    html = parser.add_mutually_exclusive_group()
+    html.add_argument("--html", action="store_true",
+                      help="Write <book>.html (set like the .docx; print it from a browser to make a PDF) for this run")
+    html.add_argument("--no-html", action="store_true", help="Don't write the .html for this run")
+    html.add_argument("--html-only", action="store_true",
+                      help="Only rebuild the .html from the book's combined.txt (made first if missing); extract nothing")
     pdf = parser.add_mutually_exclusive_group()
     pdf.add_argument("--pdf", action="store_true",
                      help="Write <book>.pdf (the combined text, set like the .docx, with links and bookmarks) for this run")
@@ -63,6 +69,8 @@ def apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         changes["combine"] = dataclasses.replace(settings.combine, enabled=bool(args.combine))
     if args.docx or args.no_docx:
         changes["docx"] = dataclasses.replace(settings.docx, enabled=bool(args.docx))
+    if args.html or args.no_html:
+        changes["html"] = dataclasses.replace(settings.html, enabled=bool(args.html))
     if args.pdf or args.no_pdf:
         changes["pdf"] = dataclasses.replace(settings.pdf, enabled=bool(args.pdf))
     return dataclasses.replace(settings, **changes) if changes else settings
@@ -70,4 +78,5 @@ def apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
 
 def to_request(args: argparse.Namespace) -> RunRequest:
     return RunRequest(paths=tuple(args.paths), book_id=args.book_id, combine_only=args.combine_only,
-                      docx_only=args.docx_only, pdf_only=args.pdf_only)
+                      docx_only=args.docx_only, html_only=args.html_only,
+                      pdf_only=args.pdf_only)

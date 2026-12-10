@@ -8,8 +8,9 @@ Extracts the text layer of PDF books, one JSON file per page. Every enabled extr
 candidates are normalized and scored, and the highest-scoring one wins. An optional local LLM (Ollama) can choose
 among the candidates; it never rewrites text.
 
-Optionally, each book is also written as one combined text file, an editable Word file and a PDF, both set
-like a printed book with linked contents and chapter bookmarks (`combine`, `docx` and `pdf` in the config).
+Optionally, each book is also written as one combined text file, an editable Word file, an HTML file that any
+browser prints to PDF, and a PDF, all set like a printed book with linked contents (`combine`, `docx`, `html`
+and `pdf` in the config).
 
 Pages without a text layer (scanned books) are read with OCR: Tesseract, bundled in `.venv` through `tesserocr`, with
 English/IAST (`Latin`) and Sanskrit (`Devanagari`) models. Only the language files live outside the project; see

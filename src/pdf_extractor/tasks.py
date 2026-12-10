@@ -1,7 +1,7 @@
 """The tasks a run can do, and the one place their dependencies are built.
 
     ExtractBooksTask    extract each book's pages, then write the whole-book outputs that are on
-    RebuildOutputsTask  --combine-only / --docx-only / --pdf-only: rebuild outputs from an earlier run's files
+    RebuildOutputsTask  --combine-only / --docx-only / --html-only / --pdf-only: rebuild outputs from an earlier run's files
 
 main.py turns the command line into a RunRequest and calls run_task(); everything after that happens here.
 """
@@ -23,8 +23,9 @@ from pdf_extractor.ocr import build_ocr
 from pdf_extractor.pipeline import process_book
 from pdf_extractor.publishing.book_style import pdf_page_sizes
 from pdf_extractor.publishing.docx_book import write_docx
+from pdf_extractor.publishing.html_book import write_html
 from pdf_extractor.publishing.pdf_book import write_pdf
-from pdf_extractor.services.book_outputs import (Book, BookOutput, CombinedTextOutput, PdfFileOutput,
+from pdf_extractor.services.book_outputs import (Book, BookOutput, CombinedTextOutput, HtmlFileOutput, PdfFileOutput,
                                                  WordFileOutput, write_outputs)
 from pdf_extractor.services.exit_codes import ExitCode
 from pdf_extractor.services.inputs import resolve_books
@@ -40,11 +41,12 @@ class RunRequest:
     book_id: str | None = None
     combine_only: bool = False
     docx_only: bool = False
+    html_only: bool = False
     pdf_only: bool = False
 
     @property
     def rebuild_only(self) -> bool:
-        return self.combine_only or self.docx_only or self.pdf_only
+        return self.combine_only or self.docx_only or self.html_only or self.pdf_only
 
 
 class Task(Protocol):
@@ -95,7 +97,7 @@ class ExtractBooksTask:
 
 
 class RebuildOutputsTask:
-    """Rebuild combined.txt, the .docx and/or the .pdf of each book from an earlier run's files; extract nothing."""
+    """Rebuild combined.txt, the .docx, the .html and/or the .pdf of each book from an earlier run's files; extract nothing."""
 
     def __init__(self, settings: Settings, ctx: LogContext, outputs: Sequence[BookOutput], what: str,
                  book_id: str | None = None) -> None:
@@ -117,13 +119,15 @@ class RebuildOutputsTask:
 
 
 def extraction_outputs(settings: Settings, ctx: LogContext, reporter: Reporter) -> list[BookOutput]:
-    """The outputs on in the settings. The Word file and the PDF are built from combined.txt, so turning either
-    on writes the combined text too."""
+    """The outputs on in the settings. The Word file, the HTML and the PDF are built from combined.txt, so turning
+    any of them on writes the combined text too."""
     outputs: list[BookOutput] = []
-    if settings.combine.enabled or settings.docx.enabled or settings.pdf.enabled:
+    if settings.combine.enabled or settings.docx.enabled or settings.html.enabled or settings.pdf.enabled:
         outputs.append(CombinedTextOutput(ctx, reporter))
     if settings.docx.enabled:
         outputs.append(WordFileOutput(ctx, reporter, write_docx, pdf_page_sizes))
+    if settings.html.enabled:
+        outputs.append(HtmlFileOutput(ctx, reporter, write_html, pdf_page_sizes))
     if settings.pdf.enabled:
         outputs.append(PdfFileOutput(ctx, reporter, write_pdf, pdf_page_sizes, settings.pdf.fonts_dir))
     return outputs
@@ -131,10 +135,12 @@ def extraction_outputs(settings: Settings, ctx: LogContext, reporter: Reporter) 
 
 def rebuild_outputs(request: RunRequest, settings: Settings, ctx: LogContext,
                     reporter: Reporter) -> list[BookOutput]:
-    """--docx-only and --pdf-only keep an existing combined.txt, so edits made to it carry into them."""
+    """--docx-only, --html-only and --pdf-only keep an existing combined.txt, so edits made to it carry into them."""
     outputs: list[BookOutput] = [CombinedTextOutput(ctx, reporter, rebuild=request.combine_only)]
     if request.docx_only:
         outputs.append(WordFileOutput(ctx, reporter, write_docx, pdf_page_sizes))
+    if request.html_only:
+        outputs.append(HtmlFileOutput(ctx, reporter, write_html, pdf_page_sizes))
     if request.pdf_only:
         outputs.append(PdfFileOutput(ctx, reporter, write_pdf, pdf_page_sizes, settings.pdf.fonts_dir))
     return outputs
@@ -144,7 +150,8 @@ def create_task(request: RunRequest, settings: Settings, ctx: LogContext, report
                 chooser: LlmChooser | None) -> Task:
     if request.rebuild_only:
         what = " and ".join(name for name, on in (("combined text", request.combine_only),
-                                                  ("Word file", request.docx_only), ("PDF", request.pdf_only)) if on)
+                                                  ("Word file", request.docx_only), ("HTML", request.html_only),
+                                                  ("PDF", request.pdf_only)) if on)
         return RebuildOutputsTask(settings, ctx, rebuild_outputs(request, settings, ctx, reporter), what,
                                   request.book_id)
     return ExtractBooksTask(settings, ctx, build_extractors(settings.extractors, settings.workers), chooser,

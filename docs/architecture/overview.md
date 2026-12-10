@@ -22,7 +22,9 @@ src/pdf_extractor/
   storage/                  layout.py (book folder, page and manifest paths and writes), combine.py (combined.txt)
   publishing/               book_structure.py (contents, headings, running headers, page numbers),
                             book_style.py (how the book is set, shared by both outputs),
-                            docx_book.py (.docx from the plan), pdf_book.py (.pdf from the plan, fpdf2 + HarfBuzz)
+                            docx_book.py (.docx from the plan), html_book.py (.html from the plan,
+                            printed to PDF by any browser), page_roles.py (printed-page conventions: verse,
+                            transliteration, translation, indents, outer-edge page numbers, contents columns), pdf_book.py (.pdf from the plan, fpdf2 + HarfBuzz)
   core/                     events.py (LogContext, ECS JSON), types.py, protocols.py, exceptions.py
   utilities/                files.py (safe names, JSON read, atomic writes), text.py (page ranges, char counts)
 tests/                      unit tests and shared fakes (support.py)
@@ -56,8 +58,10 @@ Tasks receive their extractors, OCR engine, LLM chooser, outputs and reporter th
 8. When `pdf.enabled` (or `--pdf`) is on, the same plan is drawn as `<book_id>.pdf` (`--pdf-only` alone).
    `book_structure` finds what each paragraph is, `book_style.plan_book` sets each page, and `docx_book` and
    `pdf_book` only write that plan in their format, so a style change reaches both.
-9. `--combine-only`, `--docx-only` and `--pdf-only` run `RebuildOutputsTask` instead of steps 2-5: the same
-   outputs, from the files an earlier run wrote.
+9. When `html.enabled` (or `--html`) is on, the same plan is written as `<book_id>.html`, which a browser prints
+   to PDF, shaping Devanagari itself (`--html-only` alone).
+10. `--combine-only`, `--docx-only`, `--html-only` and `--pdf-only` run `RebuildOutputsTask` instead of steps 2-5: the same
+    outputs, from the files an earlier run wrote.
 
 ## Seams
 
