@@ -24,6 +24,11 @@ request with one approving review (stale approvals dismissed, conversations reso
 
 Update `CHANGELOG.md` and the doc page for any behavior you change, and bump that page's `Last updated` date.
 
+## Issues and security
+
+Use the bug or feature form when opening an issue. Report vulnerabilities privately as described in
+[SECURITY.md](SECURITY.md), never in a public issue.
+
 ## License
 
 By contributing you agree that your contributions are licensed under the [MIT License](LICENSE).

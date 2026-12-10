@@ -1,0 +1,41 @@
+name: Bug report
+description: Something extracts, scores or runs incorrectly.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The exact command you ran and the relevant `config.json` settings. Do not attach copyrighted or private PDFs.
+      placeholder: .\run.ps1 "D:\Books\sample.pdf" --out D:\Books\extracted
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: The relevant lines from `logs/automation.log` or `logs/events.jsonl`.
+      render: text
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.11.9"
+    validations:
+      required: true
+  - type: dropdown
+    id: llm
+    attributes:
+      label: LLM chooser
+      options:
+        - "Off"
+        - "On (Ollama)"
+    validations:
+      required: true

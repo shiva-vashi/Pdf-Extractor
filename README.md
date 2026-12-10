@@ -1,5 +1,9 @@
 # Pdf Extractor
 
+[![Build and Test](https://github.com/shiva-vashi/Pdf-Extractor/actions/workflows/build-and-test.yml/badge.svg?branch=main)](https://github.com/shiva-vashi/Pdf-Extractor/actions/workflows/build-and-test.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/shiva-vashi/Pdf-Extractor/badge)](https://scorecard.dev/viewer/?uri=github.com/shiva-vashi/Pdf-Extractor)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Extracts the text layer of PDF books, one JSON file per page. Every enabled extractor reads each page, the
 candidates are normalized and scored, and the highest-scoring one wins. An optional local LLM (Ollama) can choose
 among the candidates; it never rewrites text.
@@ -35,6 +39,10 @@ Start at [docs/INDEX.md](docs/INDEX.md). The scoring rules are in [docs/referenc
 
 Work goes to `stage` through pull requests, and `stage` is promoted to `main`. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Security
+
+Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## Changelog
 
