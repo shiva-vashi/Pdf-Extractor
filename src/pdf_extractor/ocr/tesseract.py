@@ -29,8 +29,20 @@ IAST_FIXES = str.maketrans({
 })
 # A list label alone on its line: (a), (iv), (3), a), 3).
 _LABEL_LINE = re.compile(r"^\(?(?:[a-z]|[ivx]{1,4}|\d{1,2})\)$")
+# A line that starts with a list label: "(a) Since ...", "3. Neither ...".
+_LABEL_START = re.compile(r"^\(?(?:\d{1,2}|[a-z]|[ivx]{1,4})[.)]\s+\S")
 # One detached label can be the book's own layout; two or more on a page is the column mix-up.
 _LABELS_FOR_SINGLE_COLUMN = 2
+# Signs in Tesseract's layout of a list with hanging labels, as shares of the page's width and height (measured at
+# 300 dpi on a 6 x 9 inch book: a text line is 45 pixels high, the indent 60 pixels):
+INDENT = 0.025  # a text block this much right of the page's left text edge: items whose labels were dropped
+BLOCK_LINES = 0.05  # ... at least about three lines high
+BLOCK_WIDTH = 0.4  # ... and a column wide
+LABEL_WIDTH = 0.05  # a block this narrow at the left text edge: labels set apart in a column of their own
+LABEL_EDGE = 0.02
+FOOT = 0.9  # below this share of the height, a narrow block at the left is a verso page number, not a label
+
+Box = tuple[int, int, int, int]
 
 
 # One OCR session per worker process: the PDF and the Tesseract models are loaded once, then reused per page.
@@ -45,7 +57,16 @@ def _open_session(pdf_path: Path, languages: str, tessdata: str, dpi: int, iast_
     import tesserocr
 
     _session.update(doc=pymupdf.open(pdf_path), api=tesserocr.PyTessBaseAPI(path=tessdata, lang=languages),
-                    dpi=dpi, iast_fixes=iast_fixes, gray=pymupdf.csGRAY, psm=tesserocr.PSM)
+                    dpi=dpi, iast_fixes=iast_fixes, gray=pymupdf.csGRAY, psm=tesserocr.PSM, blocks=_blocks)
+
+
+def _blocks(api: Any) -> list[Box]:
+    """The text blocks of the page just read, as (x0, y0, x1, y1) in pixels."""
+    import tesserocr
+
+    level = tesserocr.RIL.BLOCK
+    boxes = (item.BoundingBox(level) for item in tesserocr.iterate_level(api.GetIterator(), level))
+    return [box for box in boxes if box]
 
 
 def _close_session() -> None:
@@ -58,6 +79,25 @@ def _close_session() -> None:
 def detached_labels(text: str) -> int:
     """How many lines are only a list label, such as `(a)`, `(3)` or `iv)`."""
     return sum(1 for line in text.splitlines() if _LABEL_LINE.match(line.strip()))
+
+
+def labelled_lines(text: str) -> int:
+    """How many lines start with a list label, such as `(a) Since` or `3. Neither`."""
+    return sum(1 for line in text.splitlines() if _LABEL_START.match(line.strip()))
+
+
+def looks_like_hanging_list(blocks: list[Box], width: int, height: int) -> bool:
+    """True when Tesseract's text blocks (x0, y0, x1, y1) show a list whose hanging labels it may have dropped or
+    set apart: an item block indented from the page's text edge, or a narrow block of labels at that edge."""
+    if not blocks:
+        return False
+    edge = min(x0 for x0, _, _, _ in blocks)
+    for x0, y0, x1, y1 in blocks:
+        if x0 - edge >= INDENT * width and y1 - y0 >= BLOCK_LINES * height and x1 - x0 > BLOCK_WIDTH * width:
+            return True
+        if x1 - x0 < LABEL_WIDTH * width and x0 - edge < LABEL_EDGE * width and y1 < FOOT * height:
+            return True
+    return False
 
 
 def _read(api: Any, image: Any, psm: int) -> tuple[str, float]:
@@ -74,13 +114,15 @@ def _ocr_page(page_no: int) -> tuple[int, OcrPage]:
     api, psm = _session["api"], _session["psm"]
     image = Image.frombytes("L", (pix.width, pix.height), pix.samples)
     text, confidence = _read(api, image, psm.AUTO)
-    # Automatic layout analysis can take the hanging labels of a list ((a), (b), ...) for a column of their own and
-    # move them, and the page number, away from their items. Reading the page again as one column keeps them in
-    # place; that reading is used only when it detaches fewer labels, as it splits paragraphs less reliably.
-    labels = detached_labels(text)
-    if labels >= _LABELS_FOR_SINGLE_COLUMN:
+    # Automatic layout analysis can take the hanging labels of a list ((a), (b), 1., 2., ...) for a column of their
+    # own: it moves them, and the page number, away from their items, or drops them. Reading the page again as one
+    # column keeps them in place. That reading is used only when it has more items starting with their label or
+    # fewer labels left alone on a line, as it splits other pages' paragraphs less reliably.
+    detached = detached_labels(text)
+    if detached >= _LABELS_FOR_SINGLE_COLUMN or looks_like_hanging_list(_session["blocks"](api), pix.width,
+                                                                         pix.height):
         column_text, column_confidence = _read(api, image, psm.SINGLE_COLUMN)
-        if detached_labels(column_text) < labels:
+        if labelled_lines(column_text) > labelled_lines(text) or detached_labels(column_text) < detached:
             text, confidence = column_text, column_confidence
     if _session["iast_fixes"]:
         text = text.translate(IAST_FIXES)

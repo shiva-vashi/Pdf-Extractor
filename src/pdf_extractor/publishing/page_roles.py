@@ -20,7 +20,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from pdf_extractor.publishing.book_structure import BODY, ENTRY, VERSE, Para
-from pdf_extractor.publishing.book_style import flows
+from pdf_extractor.publishing.book_style import flows, list_label
 
 # Roles
 PROSE = "prose"
@@ -28,6 +28,7 @@ INVOCATION = "invocation"
 VERSE_TEXT = "verse"
 TRANSLITERATION = "transliteration"
 TRANSLATION = "translation"
+LIST_ITEM = "list_item"  # a prose paragraph that starts with a label: "(1) ...", "2. ...", "(a) ..."
 COLUMN_HEADS = "column_heads"
 OTHER = "other"
 
@@ -79,6 +80,8 @@ def role_of(para: Para, previous: str) -> str:
         return TRANSLITERATION
     if previous == TRANSLITERATION and TRANSLATION_NUMBER.match(para.text):
         return TRANSLATION
+    if list_label(para):
+        return LIST_ITEM
     return PROSE
 
 
@@ -106,7 +109,7 @@ def place_page(paras: list[Para], continued: bool) -> list[Placed]:
     previous = OTHER
     for index, para in enumerate(paras):
         role = role_of(para, previous)
-        follows_prose = previous == PROSE if index else not (continued or _lower_start(para))
+        follows_prose = previous in (PROSE, LIST_ITEM) if index else not (continued or _lower_start(para))
         indent = role == PROSE and flows(para) and follows_prose
         placed.append(Placed(para, role, indent))
         previous = role

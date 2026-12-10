@@ -18,12 +18,12 @@ from pathlib import Path
 
 from pdf_extractor.core.exceptions import PdfError
 from pdf_extractor.publishing.book_structure import ENTRY, HEADING, SUBHEADING, Para, read_pages
-from pdf_extractor.publishing.book_style import (BOLD, DEVANAGARI_FONT, FONT, LINE_SPACING, MARGIN_PT, RUNNING, PagePlan,
-                                                 alignment, flows, line_spacing, own_size, paragraph_gap, plan_book,
-                                                 shown)
-from pdf_extractor.publishing.page_roles import (COLUMN_HEADS, INVOCATION, PROSE, TRANSLATION, TRANSLATION_NUMBER,
-                                                 TRANSLITERATION, VERSE_NUMBER, VERSE_TEXT, Placed, continues,
-                                                 entry_columns, folio_side, has_verses_column, place_page)
+from pdf_extractor.publishing.book_style import (BOLD, DEVANAGARI_FONT, FONT, LINE_SPACING, LIST_HANG_EM, MARGIN_PT, RUNNING,
+                                                 PagePlan, alignment, flows, line_spacing, list_item_text, list_label,
+                                                 own_size, paragraph_gap, plan_book, shown)
+from pdf_extractor.publishing.page_roles import (COLUMN_HEADS, INVOCATION, LIST_ITEM, PROSE, TRANSLATION,
+                                                 TRANSLATION_NUMBER, TRANSLITERATION, VERSE_NUMBER, VERSE_TEXT, Placed,
+                                                 continues, entry_columns, folio_side, has_verses_column, place_page)
 from pdf_extractor.utilities.files import write_text
 
 # Palatino for Latin and IAST; the browser takes Devanagari from the next font that has it.
@@ -122,6 +122,9 @@ main {{ flex: 1; margin: {_pt(MARGIN_PT / 2)} 0; overflow: hidden; }}
 p, h1, h2 {{ margin: 0; font-weight: normal; white-space: pre-line; overflow-wrap: anywhere; }}
 .bold {{ font-weight: bold; }}
 .indent {{ text-indent: 1.5em; }}
+/* a list item: the label hangs in a gutter and every line of the text lines up after it */
+.list_item {{ padding-left: {LIST_HANG_EM}em; text-indent: -{LIST_HANG_EM}em; }}
+.list_item .label {{ display: inline-block; width: {LIST_HANG_EM}em; text-indent: 0; }}
 .runs-on {{ text-align-last: justify; }}
 /* contents: label, title, then a dotted leader, or the verses column when the book lists verses, then the page */
 .row {{ display: grid; grid-template-columns: 2.2em auto 1fr 2.6em; column-gap: .4em; align-items: baseline;
@@ -189,6 +192,8 @@ def _para(item: Placed, page: PagePlan, verses_column: bool, runs_on: bool = Fal
         body = f"{escape(match.group())}<i>{escape(text[match.end():])}</i>"
     elif role == TRANSLITERATION:
         body = f"<i>{escape(text)}</i>"
+    elif role == LIST_ITEM:
+        body = f'<span class="label">{escape(list_label(para))}</span>{escape(list_item_text(para))}'
     else:
         body = escape(text)
     if para.link:

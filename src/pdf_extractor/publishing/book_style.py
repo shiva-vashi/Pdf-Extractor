@@ -41,6 +41,13 @@ FILL_FROM = 0.5
 MAX_SPREAD = 1.35
 JUSTIFY_SHARE = 0.6  # prose: a body paragraph whose lines (all but the last) are at least this share of its longest
 PROSE_LINE = 40  # prose has full lines: shorter ones (a title page, a heading) keep their lines
+# A line this much longer than the paragraph's usual line is two printed lines joined where a word was hyphenated
+# over the line end (see scoring/normalize.py); it says nothing about whether the paragraph is prose.
+JOINED_LINE = 1.6
+# A list item: its label ("(1)", "1.", "(a)", "a)", "(iv)") hangs in a gutter this many ems wide, and every line of
+# its text lines up after it, as in print.
+LIST_HANG_EM = 2.2
+_LIST_LABEL = re.compile(r"^\s*(\((?:\d{1,2}|[a-z]|[ivx]{1,4})\)|\d{1,2}[.)]|[a-z][.)])\s+(?=\S)")
 _VERSE_END = re.compile(r"\(\d+\)$")  # a transliterated verse ends with its number: "... jadam. (117)"
 FILL_LIMIT = 0.96  # fill at most this much of the page height: room for the renderer's own spacing and kerning
 # Average character width in ems, measured on printed book text in these fonts (0.444), rounded up.
@@ -90,8 +97,25 @@ def flows(para: Para) -> bool:
     lines = [line.strip() for line in para.text.split("\n")]
     if len(lines) < 2 or _VERSE_END.search(lines[-1]):
         return False
-    longest = max(len(line) for line in lines)
-    return longest >= PROSE_LINE and min(len(line) for line in lines[:-1]) >= JUSTIFY_SHARE * longest
+    body = sorted(len(line) for line in lines[:-1])
+    usual = body[len(body) // 2]
+    lengths = [len(line) for line in lines if len(line) <= JOINED_LINE * usual]
+    full = [length for length in body if length <= JOINED_LINE * usual]
+    longest = max(lengths)
+    return longest >= PROSE_LINE and min(full) >= JUSTIFY_SHARE * longest
+
+
+def list_label(para: Para) -> str:
+    """The label of a list item ("(1)", "1.", "(a)"): a prose paragraph that starts with one. Empty otherwise."""
+    if not flows(para):
+        return ""
+    match = _LIST_LABEL.match(para.text)
+    return match.group(1) if match else ""
+
+
+def list_item_text(para: Para) -> str:
+    """A list item's text after its label, joined like prose."""
+    return shown(para)[len(list_label(para)):].lstrip()
 
 
 def shown(para: Para) -> str:
@@ -137,7 +161,8 @@ def text_height(paras: list[Para], size: float, width: float) -> float:
         if in_margins(para):
             continue
         own = own_size(para, size)
-        per_line = width / (own * CHAR_WIDTH_EM)  # characters that fit on one line
+        hang = own * LIST_HANG_EM if list_label(para) else 0.0
+        per_line = (width - hang) / (own * CHAR_WIDTH_EM)  # characters that fit on one line
         per_line = max(1, int(per_line * WRAP_FILL if flows(para) else per_line))
         text = f"{para.text} .... {para.page_ref}" if para.page_ref else shown(para)
         lines = sum(max(1, -(-len(line.rstrip()) // per_line)) for line in text.split("\n"))

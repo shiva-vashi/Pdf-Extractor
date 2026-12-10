@@ -87,6 +87,31 @@ class FlowTests(unittest.TestCase):
                 self.assertFalse(flows(para))
                 self.assertEqual(shown(para), para.text)
 
+    def test_a_line_joined_at_a_hyphenated_word_doesnt_stop_prose_flowing(self) -> None:
+        # Vivekacudamani p. 356: "vijñāna-" / "ghanam" was joined, making the first line two printed lines long.
+        item = Para("(5) Homogeneous mass of pure Knowledge (vijñānaghanam) - Knowledge of things varies according to\n"
+                    "the things. This is the Knowledge because of which all\nother knowledges are possible. This is "
+                    "objectless\nKnowledge Absolute.")
+        self.assertTrue(flows(item))
+
+    def test_a_prose_paragraph_starting_with_a_label_is_a_list_item(self) -> None:
+        for label in ("(1)", "12.", "(a)", "b)", "(iv)"):
+            item = Para(f"{label} Of infinite Knowledge (akhandabodham) - That,\nbecause of which, all other "
+                        "knowledges are possible is called\npure Knowledge.")
+            with self.subTest(label):
+                self.assertEqual(book_style.list_label(item), label)
+                self.assertEqual(book_style.list_item_text(item)[:19], "Of infinite Knowled")
+        listed = Para("(1) absence of right judgement and contrary judgement\n(2) doubt\n(3) want of belief")
+        for para in (listed, Para("209. Nor can the anandamaya kosa be the supreme Self because it has\nattributes "
+                                  "which are ever-changing. It is a modification of prakrti.")):
+            with self.subTest(para.text[:10]):
+                self.assertEqual(book_style.list_label(para), "")  # short lines, or a verse's number
+
+    def test_a_list_item_is_measured_without_its_hanging_indent(self) -> None:
+        text = "Since it has conditionings - It is limited, conditioned, it is not constant. " * 3
+        self.assertGreater(book_style.text_height([Para("(a) " + text + "\nend.")], 10, 300),
+                           book_style.text_height([Para("And " + text + "\nend.")], 10, 300))
+
 
 if __name__ == "__main__":
     unittest.main()

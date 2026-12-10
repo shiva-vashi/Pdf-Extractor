@@ -37,10 +37,12 @@ class _Doc:
 
 
 class _Api:
-    """A fake PyTessBaseAPI: page N reads as "page N ş" with confidence 90, or as `layouts[psm]` when set."""
+    """A fake PyTessBaseAPI: page N reads as "page N ş" with confidence 90, or as `layouts[psm]` when set. Its
+    layout is the text blocks in `boxes`."""
 
     count = 0
     layouts: dict[int, str] = {}
+    boxes: list[tuple[int, int, int, int]] = []
 
     def __init__(self, path: str, lang: str) -> None:
         self.path, self.lang, self.psm = path, lang, _PSM.AUTO
@@ -60,6 +62,9 @@ class _Api:
     def MeanTextConf(self) -> int:
         return 90 if self.psm == _PSM.AUTO else 80
 
+    def GetIterator(self) -> list[mock.Mock]:
+        return [mock.Mock(**{"BoundingBox.return_value": box}) for box in _Api.boxes]
+
 
 _PSM = types.SimpleNamespace(AUTO=3, SINGLE_COLUMN=4)
 
@@ -71,6 +76,8 @@ def fake_modules(pages: int = 40) -> dict[str, types.ModuleType]:
     tesserocr = types.ModuleType("tesserocr")
     tesserocr.PyTessBaseAPI = _Api  # type: ignore[attr-defined]
     tesserocr.PSM = _PSM  # type: ignore[attr-defined]
+    tesserocr.RIL = types.SimpleNamespace(BLOCK=2)  # type: ignore[attr-defined]
+    tesserocr.iterate_level = lambda iterator, level: iterator  # type: ignore[attr-defined]
     pil = types.ModuleType("PIL")
     image = types.ModuleType("PIL.Image")
     image.frombytes = lambda mode, size, data: object()  # type: ignore[attr-defined]
@@ -86,10 +93,12 @@ class TesseractOcrTests(unittest.TestCase):
             (self.tessdata / f"{lang}.traineddata").write_bytes(b"x")
         _Api.count = 0
         _Api.layouts = {}
+        _Api.boxes = []
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
         _Api.layouts = {}
+        _Api.boxes = []
 
     def engine(self, workers: int = 1, iast: bool = True, tessdata: Path | None = None) -> tess.TesseractOcr:
         return tess.TesseractOcr("Latin+Devanagari", tessdata or self.tessdata, 300, iast, workers)
@@ -129,6 +138,31 @@ class TesseractOcrTests(unittest.TestCase):
     def test_detached_labels_counts_only_lines_that_are_just_a_label(self) -> None:
         text = "(a)\n (iv) \n3)\n(12)\n(209)\n(a) Since it has\nverse (209)\n(word)"
         self.assertEqual(tess.detached_labels(text), 4)
+
+    def test_labels_dropped_from_an_indented_list_are_recovered_from_one_column(self) -> None:
+        # Vivekacudamani p. 338 at 300 dpi: the numbers 1. to 7. vanished and every item block starts 60 pixels in.
+        _Api.boxes = [(672, 106, 951, 138), (235, 498, 1451, 775), (235, 978, 1451, 1303), (178, 2295, 686, 2340)]
+        _Api.layouts = {_PSM.AUTO: "Its nature\n\nOf infinite Knowledge - That,\n\nEver effulgent - Illumining",
+                        _PSM.SINGLE_COLUMN: "Its nature\n\n1. Of infinite Knowledge - That,\n\n2. Ever effulgent - Illumining"}
+        self.assertEqual(self.run_engine(self.engine(), [1])[1].text, _Api.layouts[_PSM.SINGLE_COLUMN])
+        _Api.boxes = []  # an ordinary page isn't read twice
+        self.assertEqual(self.run_engine(self.engine(), [1])[1].text, _Api.layouts[_PSM.AUTO])
+
+    def test_hanging_list_layout(self) -> None:
+        width, height = 1628, 2530
+        page = [(672, 106, 951, 138), (177, 258, 1450, 418), (176, 925, 1450, 1084)]
+        verso_number = (173, 2391, 229, 2419)
+        cases = {
+            "ordinary page": (page, False),
+            "page number at the foot of a verso": (page + [verso_number], False),
+            "indented item blocks (p. 338)": (page + [(235, 498, 1451, 775)], True),
+            "an indented line or two (a verse)": (page + [(295, 254, 868, 301)], False),
+            "labels in a narrow column (p. 324)": (page + [(179, 963, 225, 997)], True),
+            "no blocks": ([], False),
+        }
+        for name, (blocks, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(tess.looks_like_hanging_list(blocks, width, height), expected)
 
     def test_parallel_workers_return_every_page(self) -> None:
         read = self.run_engine(self.engine(workers=4), list(range(1, 21)))

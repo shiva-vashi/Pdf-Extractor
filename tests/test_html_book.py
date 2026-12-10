@@ -88,6 +88,14 @@ class WriteHtmlTests(unittest.TestCase):
         self.assertIn('<span class="label">Sec.</span><span class="title"></span><span class="verses">Verses</span>',
                       html)
 
+    def test_list_items_hang_their_label_and_justify_their_text(self) -> None:
+        html, _ = self.build("--- page 1 ---\nWhat is Its nature?\n\n(1) Of infinite Knowledge (akhandabodham) - That,\n"
+                             "because of which, all other knowledges are possible is called\npure Knowledge.\n",
+                             {1: BOOK})
+        self.assertRegex(html, r'<p class="list_item" style="[^"]*text-align: justify"><span class="label">\(1\)</span>'
+                               r'Of infinite Knowledge \(akhandabodham\) - That, because of which')
+        self.assertIn(f"padding-left: {book_style.LIST_HANG_EM}em", html)
+
     def test_a_locked_file_asks_to_close_it(self) -> None:
         (self.folder / "combined.txt").write_text("--- page 1 ---\ntext\n", encoding="utf-8")
         with mock.patch("pdf_extractor.publishing.html_book.write_text", side_effect=PermissionError("in use")), \

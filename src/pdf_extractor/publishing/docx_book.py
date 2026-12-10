@@ -19,8 +19,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from pdf_extractor.publishing.book_structure import HEADING, SUBHEADING, read_pages
-from pdf_extractor.publishing.book_style import (BOLD, DEVANAGARI_FONT, FONT, ITALIC, LINE_SPACING, MARGIN_PT, RUNNING, SCALE, PagePlan,
-                        alignment, line_spacing, own_size, paragraph_gap, plan_book, shown)
+from pdf_extractor.publishing.book_style import (BOLD, DEVANAGARI_FONT, FONT, ITALIC, LINE_SPACING, LIST_HANG_EM, MARGIN_PT, RUNNING,
+                         SCALE, PagePlan, alignment, line_spacing, list_item_text, list_label, own_size,
+                         paragraph_gap, plan_book, shown)
 from pdf_extractor.core.exceptions import PdfError
 
 if TYPE_CHECKING:
@@ -170,6 +171,9 @@ class _Builder:
             if para.text:
                 # python-docx turns each \n into a line break, so verses and lists keep their lines
                 text = shown(para)
+                label = list_label(para)
+                if label:  # a list item: label, tab, then the text, which the hanging indent lines up
+                    text = f"{label}\t{list_item_text(para)}"
                 run = paragraph.add_run(f"{text}\t{para.page_ref}" if para.page_ref else text)
                 if own != self.font:
                     _set_size(run.font, run._r.get_or_add_rPr(), own)
@@ -185,6 +189,10 @@ class _Builder:
             fmt.space_after = Pt(paragraph_gap(para, page.font) * page.stretch)
             fmt.keep_with_next = False  # headings: the page break is the book's, not Word's
             fmt.alignment = aligned.get(alignment(para))
+            if list_label(para):
+                hang = Pt(own * LIST_HANG_EM)
+                fmt.left_indent, fmt.first_line_indent = hang, -hang
+                fmt.tab_stops.add_tab_stop(hang)
             if para.page_ref:
                 fmt.tab_stops.add_tab_stop(Pt(page.size[0] - 2 * MARGIN_PT), WD_TAB_ALIGNMENT.RIGHT,
                                            WD_TAB_LEADER.DOTS)

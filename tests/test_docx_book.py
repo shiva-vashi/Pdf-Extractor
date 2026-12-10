@@ -91,6 +91,17 @@ class WriteDocxTests(unittest.TestCase):
         self.assertIsNone(intro._p.find(f"{W}hyperlink"))  # page 1 is the contents page itself
         self.assertIsNone(paragraphs["2. The Fit Student\t9"]._p.find(f"{W}hyperlink"))  # page 10 doesn't exist
 
+    def test_list_items_hang_their_label(self) -> None:
+        result = self.build("--- page 1 ---\n(a) Since it has conditionings (sopadhikatvat) - It is limited,\n"
+                            "conditioned, it is not constant. At certain moments\nthis experience is available.\n",
+                            {1: BOOK})
+        item = docx.Document(str(result.path)).paragraphs[0]
+        fmt = item.paragraph_format
+        self.assertEqual(item.text, "(a)\tSince it has conditionings (sopadhikatvat) - It is limited, conditioned, it "
+                                    "is not constant. At certain moments this experience is available.")
+        self.assertEqual((fmt.left_indent, fmt.first_line_indent), (fmt.tab_stops[0].position, -fmt.left_indent))
+        self.assertGreater(fmt.left_indent, 0)
+
     def test_an_overfull_page_is_set_smaller_on_its_own(self) -> None:
         crowded = "\n\n".join(["a crowded line of text " * 3] * 60)
         short = "".join(f"--- page {n} ---\nshort\n\n" for n in range(1, 61))
