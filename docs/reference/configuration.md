@@ -17,6 +17,13 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
     "weights": { "script_validity": 0.40, "completeness": 0.30, "agreement": 0.30 },
     "conflict_threshold": 0.95
   },
+  "ocr": {
+    "enabled": true,
+    "languages": "Latin+Devanagari",
+    "tessdata_dir": null,
+    "dpi": 300,
+    "iast_fixes": true
+  },
   "llm": {
     "enabled": false,
     "provider": "ollama",
@@ -38,6 +45,11 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
 | `extractors.enabled` | Which extractors run, in tie-break order. Known names: `pymupdf`, `pdfplumber`, `pypdf`. No duplicates. |
 | `scoring.weights` | Weights for `script_validity`, `completeness` and `agreement`. They must be 0 or more and not all 0. They are normalized to sum to 1. |
 | `scoring.conflict_threshold` | From 0 to 1. Below this pairwise similarity the page counts as a conflict. |
+| `ocr.enabled` | Read pages without a text layer by OCR. On by default. |
+| `ocr.languages` | Tesseract models joined with `+`. `Latin` covers English and IAST diacritics, `Devanagari` covers Sanskrit and Hindi. Each needs `<name>.traineddata` in `tessdata_dir`. |
+| `ocr.tessdata_dir` | Folder with the language files. `null` uses the `TESSDATA_PREFIX` environment variable; set it per machine in `config.local.json`. |
+| `ocr.dpi` | Resolution the page is rendered at for OCR, 72 to 1200. 300 suits printed books. |
+| `ocr.iast_fixes` | Map look-alike letters Tesseract confuses with IAST (ş ņ ţ ḑ ļ ŗ) to the IAST dot-below letters (ṣ ṇ ṭ ḍ ḷ ṛ). |
 | `llm.enabled` | Off by default. |
 | `llm.provider` | Only `ollama`. |
 | `llm.host`, `llm.model` | The Ollama server and the model name. |

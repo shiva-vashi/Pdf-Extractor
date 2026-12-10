@@ -5,6 +5,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Changed
+- Pages left without any text are reported once per book as `book.no_text` (was `book.no_text_layer`), and
+  per page at debug level as `page.no_text`. The console summary line now reads "N from the text layer, N by OCR,
+  N without text".
 - Much faster on dense digital PDFs: a 100-page test book went from about 2 minutes to 2.5 seconds. Identical candidate texts no longer run `difflib`, and each pair of
   candidates is compared once per page instead of three times (score and conflict check share the result).
   pdfplumber reads long books in parallel page ranges, using the new `workers` setting (0 = one per CPU core).
@@ -33,6 +36,15 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
+- VS Code workspace files: `.vscode/settings.json` (the `.venv` interpreter and pytest in the Testing panel),
+  `extensions.json` (Python, Python Debugger, Ruff) and `launch.json` (debug the current test file, run `main.py`).
+- OCR for pages without a text layer (scanned books). Tesseract runs inside `.venv` through the new `tesserocr`
+  package, so nothing is installed system-wide; only the language files live outside (`ocr.tessdata_dir`). The
+  default languages `Latin+Devanagari` read English, IAST diacritics and Devanagari verses. OCR text becomes the
+  page's winner (`method: ocr`, flag `ocr`, `winner.score` = mean confidence); blank pages get `ocr_no_text`.
+  Pages are OCR'd in parallel across `workers` processes, each page file is written as soon as its page is read,
+  and progress is logged (`ocr.start`, `ocr.progress`). New `ocr` config section, manifest fields `ocr_pages`,
+  `no_text_pages` and `ocr`, log events `ocr.pages` and `ocr.fail`, and the guide `docs/guides/ocr.md`.
 - `run.sh` and `scripts/setup-env.sh` for Linux and macOS.
 - `input_dir` setting: the folder of PDFs to read when the command line names none, so `.\run.ps1` with no
   path processes every PDF in it. `null` in `config.json`; set it per machine in `config.local.json`. A path

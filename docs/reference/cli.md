@@ -30,7 +30,7 @@ python main.py [PATH ...] [--out DIR] [--log-dir DIR] [--config FILE] [--book-id
 | 2 | Usage or configuration error: bad config, no PDFs found, a missing path, no `PATH` and no `input_dir`, two PDFs that would share a book folder (`My Book.pdf` and `My_Book.pdf`, or `Gita.pdf` and `gita.pdf`), or `--book-id` with several PDFs. Nothing was processed. |
 
 The console prints one summary line per book, for example
-`gita: 120 pages, 118 with text, 2 without text layer (OCR deferred), 0 failed -> output\books\gita`.
+`gita: 120 pages, 118 from the text layer, 1 by OCR, 1 without text, 0 failed -> output\books\gita`.
 
 The console is written as UTF-8, so book names in any script print correctly even when the output is redirected
 to a file or captured by Task Scheduler.

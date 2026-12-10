@@ -28,6 +28,7 @@ class CliTests(unittest.TestCase):
             "extractors": {"enabled": ["pymupdf", "pdfplumber"]},
             "scoring": {"weights": {"script_validity": 0.4, "completeness": 0.3, "agreement": 0.3},
                         "conflict_threshold": 0.95},
+            "ocr": {"enabled": False, "languages": "eng", "tessdata_dir": None, "dpi": 300, "iast_fixes": True},
             "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                     "model": "m", "timeout_seconds": 5, "only_on_conflict": True},
         }), encoding="utf-8")

@@ -1,0 +1,33 @@
+{
+  // Use the project's own environment, the one run.ps1 and setup-env keep current.
+  // Linux and macOS: VS Code finds .venv/bin/python on its own; pick it with "Python: Select Interpreter".
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "python.terminal.activateEnvironment": true,
+
+  // Testing panel: pytest, with the same settings as CI (pytest.ini: pythonpath = ., testpaths = tests).
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}",
+  "python.testing.pytestArgs": ["tests"],
+  "python.testing.autoTestDiscoverOnSaveEnabled": true,
+
+  // Lint on save with the project's ruff.toml (needs the Ruff extension).
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": false
+  },
+  "ruff.configuration": "${workspaceFolder}/ruff.toml",
+
+  // Keep generated folders out of search and the explorer.
+  "files.exclude": {
+    "**/__pycache__": true,
+    ".mypy_cache": true,
+    ".pytest_cache": true,
+    ".ruff_cache": true
+  },
+  "search.exclude": {
+    ".venv": true,
+    "logs": true,
+    "output": true
+  }
+}

@@ -6,8 +6,9 @@ from unittest import mock
 
 from core.exceptions import LlmError, PdfError
 from output import page_path
-from pipeline import FLAG_DISAGREE, FLAG_NO_TEXT, book_id_for, page_ranges_text, process_book
-from support import FakeChooser, FakeExtractor, context, long_text, settings_for
+from pipeline import FLAG_DISAGREE, FLAG_NO_TEXT, FLAG_OCR, FLAG_OCR_EMPTY, book_id_for, page_ranges_text, process_book
+from core.types import OcrPage
+from support import FakeChooser, FakeExtractor, FakeOcr, context, long_text, settings_for
 
 CLEAN = long_text()
 CORRUPT = CLEAN.replace("soul", "���")
@@ -75,9 +76,71 @@ class ProcessBookTests(unittest.TestCase):
             summary = process_book(self.pdf, self.settings(), extractors, None, context())
         self.assertEqual(summary.no_text_layer_pages, [1, 3, 4])
         warnings = [r.getMessage() for r in logs.records if r.levelname == "WARNING"]
-        self.assertEqual(warnings, ["3 of 4 pages have no text layer; OCR is deferred"])
+        self.assertEqual(warnings, ["3 of 4 pages have no text (no text layer; OCR is off)"])
         book_warning = next(r for r in logs.records if r.levelname == "WARNING")
         self.assertEqual(book_warning.event["metadata"]["pages"], "1, 3-4")  # type: ignore[attr-defined]
+
+    def scanned(self) -> list[FakeExtractor]:
+        return [FakeExtractor("pymupdf", [CLEAN, "", ""]), FakeExtractor("pdfplumber", [CLEAN, "", ""])]
+
+    def test_ocr_text_becomes_the_winner_of_pages_without_a_text_layer(self) -> None:
+        ocr = FakeOcr(default=OcrPage(text="  विशुद्धसत्त्वस्य गुणाः प्रसादः\r\nviśuddhasattvasya guṇāḥ  ", confidence=0.93))
+        summary = process_book(self.pdf, self.settings(), self.scanned(), None, context(), ocr=ocr)
+        self.assertEqual(ocr.asked, [[2, 3]])  # only the pages without a text layer
+        self.assertEqual((summary.text_layer_pages, summary.ocr_pages, summary.no_text_pages), (1, 2, []))
+        page = self.read_page("Gita_Bhashya", 2)
+        self.assertEqual(page["method"], "ocr")
+        self.assertFalse(page["has_text_layer"])
+        self.assertEqual(page["flags"], [FLAG_NO_TEXT, FLAG_OCR])
+        self.assertEqual(page["winner"]["text"], "विशुद्धसत्त्वस्य गुणाः प्रसादः\nviśuddhasattvasya guṇāḥ")  # normalized
+        self.assertEqual(page["winner"]["score"], 0.93)
+        ocr_cand = page["candidates"][-1]
+        self.assertEqual((ocr_cand["id"], ocr_cand["same_as_winner"]), ("tesseract", True))
+        self.assertEqual(ocr_cand["components"], {"ocr_confidence": 0.93})
+        self.assertEqual(self.read_page("Gita_Bhashya", 1)["method"], "score")
+        manifest = json.loads((self.root / "out" / "Gita_Bhashya" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((manifest["ocr_pages"], manifest["ocr"]["mean_confidence"]), (2, 0.93))
+
+    def test_ocr_that_finds_too_little_leaves_the_page_without_text(self) -> None:
+        ocr = FakeOcr(pages={2: OcrPage(text=long_text(), confidence=0.9), 3: OcrPage(text=" . ", confidence=0.1)})
+        with self.assertLogs("pdf_extractor", level="WARNING") as logs:
+            summary = process_book(self.pdf, self.settings(), self.scanned(), None, context(), ocr=ocr)
+        self.assertEqual((summary.ocr_pages, summary.no_text_pages), (1, [3]))
+        page = self.read_page("Gita_Bhashya", 3)
+        self.assertIsNone(page["winner"])
+        self.assertEqual(page["flags"], [FLAG_NO_TEXT, FLAG_OCR_EMPTY])
+        self.assertIn("1 of 3 pages have no text (blank or unreadable even by OCR)", logs.output[-1])
+
+    def test_ocr_failure_is_logged_and_pages_stay_deferred(self) -> None:
+        ocr = FakeOcr(error=PdfError("no language files"))
+        with self.assertLogs("pdf_extractor", level="ERROR") as logs:
+            summary = process_book(self.pdf, self.settings(), self.scanned(), None, context(), ocr=ocr)
+        self.assertTrue(summary.ok)
+        self.assertEqual(summary.no_text_pages, [2, 3])
+        self.assertIn("OCR stopped on Gita Bhashya.pdf after 0 of 2 pages", logs.output[0])
+        self.assertEqual(self.read_page("Gita_Bhashya", 2)["flags"], [FLAG_NO_TEXT, "ocr_deferred"])
+
+    def test_pages_read_before_ocr_stops_are_kept(self) -> None:
+        ocr = FakeOcr(default=OcrPage(text=long_text(), confidence=0.9), error=PdfError("worker died"), fail_after=1)
+        with self.assertLogs("pdf_extractor", level="ERROR"):
+            summary = process_book(self.pdf, self.settings(), self.scanned(), None, context(), ocr=ocr)
+        self.assertEqual((summary.ocr_pages, summary.no_text_pages), (1, [3]))
+        self.assertEqual(self.read_page("Gita_Bhashya", 2)["method"], "ocr")
+        self.assertEqual(self.read_page("Gita_Bhashya", 3)["flags"], [FLAG_NO_TEXT, "ocr_deferred"])
+
+    def test_ocr_progress_is_logged(self) -> None:
+        ocr = FakeOcr(default=OcrPage(text=long_text(), confidence=0.9))
+        with self.assertLogs("pdf_extractor", level="INFO") as logs:
+            process_book(self.pdf, self.settings(), self.scanned(), None, context(), ocr=ocr)
+        messages = [r.getMessage() for r in logs.records]
+        self.assertTrue(any(m.startswith("OCR of 2 page(s)") for m in messages))
+        self.assertTrue(any(m.startswith("OCR 2 of 2 pages") for m in messages))
+
+    def test_pages_with_a_text_layer_never_go_to_ocr(self) -> None:
+        ocr = FakeOcr(default=OcrPage(text=long_text(), confidence=0.9))
+        extractors = [FakeExtractor("pymupdf", [CLEAN]), FakeExtractor("pdfplumber", [CLEAN])]
+        process_book(self.pdf, self.settings(), extractors, None, context(), ocr=ocr)
+        self.assertEqual(ocr.asked, [])
 
     def test_page_ranges_text_compacts_runs(self) -> None:
         self.assertEqual(page_ranges_text([10, 9, 1, 2, 3, 7]), "1-3, 7, 9-10")

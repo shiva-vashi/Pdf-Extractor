@@ -1,0 +1,24 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Debug one test file: open it and press F5 with this configuration selected.
+      "name": "Debug current test file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-q"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      // Run the app on input_dir from config.local.json, as run.ps1 does.
+      "name": "Run main.py",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "args": ["-v"],
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

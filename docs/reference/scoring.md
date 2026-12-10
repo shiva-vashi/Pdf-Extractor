@@ -43,7 +43,11 @@ to sum to 1, so the score stays between 0 and 1.
 ## 5. Text layer check
 
 If the winner has fewer non-whitespace characters than `min_text_chars`, the page has no text layer. It gets no
-winner, the flags `no_text_layer` and `ocr_deferred`, and `method: no_text_layer`.
+winner, the flags `no_text_layer` and `ocr_deferred`, and `method: no_text_layer`. When OCR is on, those pages
+are then read by OCR ([OCR](../guides/ocr.md)): text that clears `min_text_chars` becomes the winner with
+`method: ocr` and the flags `no_text_layer`, `ocr`; otherwise the page keeps no winner and gets `ocr_no_text`.
+OCR text is normalized the same way but not scored against the extractors; its score is Tesseract's mean
+confidence.
 
 ## 6. Conflict and the optional LLM
 

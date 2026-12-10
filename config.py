@@ -40,6 +40,15 @@ class LlmSettings:
 
 
 @dataclass(frozen=True)
+class OcrSettings:
+    enabled: bool
+    languages: str              # Tesseract languages joined with "+", e.g. "Latin+Devanagari"
+    tessdata_dir: Path | None   # folder with <language>.traineddata; None: the TESSDATA_PREFIX environment variable
+    dpi: int
+    iast_fixes: bool            # map ş, ņ, ţ ... (misread IAST) to ṣ, ṇ, ṭ ...
+
+
+@dataclass(frozen=True)
 class Settings:
     input_dir: Path | None  # PDFs to read when the command line names none; None means paths are required
     output_dir: Path
@@ -48,6 +57,7 @@ class Settings:
     workers: int  # processes an extractor may use for one book; 0 in the config means one per CPU core
     extractors: tuple[str, ...]
     scoring: ScoringSettings
+    ocr: OcrSettings
     llm: LlmSettings
     root: Path = field(default=ROOT, repr=False)
 
@@ -67,7 +77,7 @@ class Settings:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
-        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "llm")
+        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "ocr", "llm")
         missing = [k for k in required if k not in data]
         if missing:
             raise ConfigError(f"config is missing: {', '.join(missing)}")
@@ -87,6 +97,7 @@ class Settings:
             workers=_workers(data["workers"]),
             extractors=extractors,
             scoring=scoring,
+            ocr=_ocr(data["ocr"], base),
             llm=llm,
             root=base,
         )
@@ -157,6 +168,27 @@ def _scoring(value: Any) -> ScoringSettings:
     if not isinstance(threshold, (int, float)) or isinstance(threshold, bool) or not 0 <= threshold <= 1:
         raise ConfigError("scoring.conflict_threshold must be a number from 0 to 1")
     return ScoringSettings(weights=clean, conflict_threshold=float(threshold))
+
+
+def _ocr(value: Any, base: Path) -> OcrSettings:
+    if not isinstance(value, dict):
+        raise ConfigError("ocr must be an object")
+    enabled, iast = value.get("enabled"), value.get("iast_fixes")
+    if not isinstance(enabled, bool):
+        raise ConfigError("ocr.enabled must be true or false")
+    if not isinstance(iast, bool):
+        raise ConfigError("ocr.iast_fixes must be true or false")
+    languages = value.get("languages")
+    if not isinstance(languages, str) or not languages.strip("+ "):
+        raise ConfigError("ocr.languages must name Tesseract languages, e.g. Latin+Devanagari")
+    dpi = value.get("dpi")
+    if not isinstance(dpi, int) or isinstance(dpi, bool) or not 72 <= dpi <= 1200:
+        raise ConfigError("ocr.dpi must be a whole number from 72 to 1200")
+    tessdata = value.get("tessdata_dir")
+    if tessdata is not None and not isinstance(tessdata, str):
+        raise ConfigError("ocr.tessdata_dir must be a path or null")
+    return OcrSettings(enabled=enabled, languages=languages.replace(" ", ""),
+                       tessdata_dir=_path(tessdata, base) if tessdata else None, dpi=dpi, iast_fixes=iast)
 
 
 def _llm(value: Any) -> LlmSettings:

@@ -15,6 +15,13 @@
     },
     "conflict_threshold": 0.95
   },
+  "ocr": {
+    "enabled": true,
+    "languages": "Latin+Devanagari",
+    "tessdata_dir": null,
+    "dpi": 300,
+    "iast_fixes": true
+  },
   "llm": {
     "enabled": false,
     "provider": "ollama",

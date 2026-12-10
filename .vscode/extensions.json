@@ -1,0 +1,4 @@
+{
+  // VS Code offers these when the folder is opened: Python (testing panel, debugger) and Ruff (lint).
+  "recommendations": ["ms-python.python", "ms-python.debugpy", "charliermarsh.ruff"]
+}

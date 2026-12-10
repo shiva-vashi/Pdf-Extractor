@@ -1,6 +1,6 @@
 # Pdf Extractor: Documentation
 
-> Last updated: 2026-12-10 · Applies to: phase 1 (text layer only)
+> Last updated: 2026-12-10 · Applies to: text layer and OCR
 
 | I want to… | Read |
 |---|---|
@@ -8,8 +8,9 @@
 | Run it on a book | [CLI](reference/cli.md) |
 | Change a setting | [Configuration](reference/configuration.md) |
 | Understand how the winner is chosen | [Scoring](reference/scoring.md) |
+| Read scanned books (OCR) | [OCR](guides/ocr.md) |
 | Read the output files | [Output format](reference/output-format.md) |
 | Find out what was logged, and where | [Logging](operations/logging.md) |
 | See how the code fits together | [Architecture](architecture/overview.md) |
 
-Not in phase 1: OCR for scanned pages (flagged, deferred), and any chunking or embedding (owned by the RAG stage).
+Not here: chunking or embedding (owned by the RAG stage).

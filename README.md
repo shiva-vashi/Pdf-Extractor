@@ -8,7 +8,9 @@ Extracts the text layer of PDF books, one JSON file per page. Every enabled extr
 candidates are normalized and scored, and the highest-scoring one wins. An optional local LLM (Ollama) can choose
 among the candidates; it never rewrites text.
 
-Phase 1 covers the embedded text layer only. Pages without one are flagged and their OCR is deferred.
+Pages without a text layer (scanned books) are read with OCR: Tesseract, bundled in `.venv` through `tesserocr`, with
+English/IAST (`Latin`) and Sanskrit (`Devanagari`) models. Only the language files live outside the project; see
+[OCR](docs/guides/ocr.md).
 
 > Last updated: 2026-12-10
 

@@ -25,6 +25,7 @@ from core.events import LogContext, configure_logging, new_run_id, shutdown_logg
 from core.exceptions import ConfigError, PdfError
 from extractors import build_extractors
 from llm import build_chooser
+from ocr import build_ocr
 from pipeline import BookSummary, book_id_for, process_book
 
 OK, FAILED, USAGE = 0, 1, 2
@@ -148,6 +149,7 @@ def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
     ctx.info("run.start", f"{len(pdfs)} PDF(s) to extract", output_dir=str(settings.output_dir),
              extractors=list(settings.extractors), llm_enabled=settings.llm.enabled)
     extractors = build_extractors(settings.extractors, settings.workers)
+    ocr = build_ocr(settings.ocr, settings.workers)
     if chooser is None:
         ctx.info("llm.disabled", "LLM chooser is off; the top score decides every page")
 
@@ -155,7 +157,7 @@ def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
     for pdf in pdfs:
         try:
             summary = process_book(pdf, settings, extractors, chooser, ctx,
-                                book_id=args.book_id if len(pdfs) == 1 else None)
+                                book_id=args.book_id if len(pdfs) == 1 else None, ocr=ocr)
         except PdfError as exc:
             ctx.error("book.fail", str(exc), source_pdf=pdf.name)
             exit_code = FAILED
@@ -171,8 +173,8 @@ def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
 
 
 def _report(summary: BookSummary) -> None:
-    print(f"{summary.book_id}: {summary.pages} pages, {summary.text_layer_pages} with text, "
-          f"{len(summary.no_text_layer_pages)} without text layer (OCR deferred), "
+    print(f"{summary.book_id}: {summary.pages} pages, {summary.text_layer_pages} from the text layer, "
+          f"{summary.ocr_pages} by OCR, {len(summary.no_text_pages)} without text, "
           f"{len(summary.failed_pages)} failed -> {summary.output_dir / summary.book_id}")
 
 

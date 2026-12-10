@@ -60,6 +60,16 @@ is gitignored.
 .\.venv\Scripts\python -m mypy .
 ```
 
+## Run tests in VS Code
+
+Open the project folder in VS Code and accept the recommended extensions (Python, Python Debugger, Ruff).
+`.vscode/settings.json` points VS Code at `.venv` and turns on pytest, so the **Testing** panel (beaker icon)
+lists every test, runs them, and reruns discovery on save. Run `.\scripts\setup-env.ps1 -Dev` once first so
+pytest is in `.venv`.
+
+`.vscode/launch.json` adds two debug configurations: **Debug current test file** (open a test file, press F5) and
+**Run main.py** (runs the app on `input_dir` with debug output).
+
 ## Pinned versions
 
 `requirements.txt` and `requirements-dev.txt` hold minimum versions. `constraints.txt` pins the exact version of

@@ -77,7 +77,27 @@ class SettingsLoadTests(unittest.TestCase):
         self.write("config.local.json", {"output_dir": "~/extracted"})
         self.assertEqual(Settings.load(root=self.root).output_dir, Path.home() / "extracted")
 
-    def test_relative_paths_resolve_against_the_project_root(self) -> None:
+    def test_ocr_settings_load_and_validate(self) -> None:
+        self.write("config.json", base_config())
+        self.write("config.local.json", {"ocr": {"tessdata_dir": "tess"}})
+        ocr = Settings.load(root=self.root).ocr
+        self.assertTrue(ocr.enabled)
+        self.assertEqual((ocr.languages, ocr.dpi, ocr.tessdata_dir), ("Latin+Devanagari", 300, self.root / "tess"))
+        for key, bad in (("dpi", 10), ("languages", "+"), ("enabled", "yes"), ("tessdata_dir", 3),
+                         ("iast_fixes", None)):
+            data = base_config()
+            data["ocr"][key] = bad
+            self.write("config.json", data)
+            self.write("config.local.json", {})
+            with self.assertRaisesRegex(ConfigError, f"ocr.{key}", msg=key):
+                Settings.load(root=self.root)
+        data = base_config()
+        data["ocr"] = []
+        self.write("config.json", data)
+        with self.assertRaisesRegex(ConfigError, "ocr must be an object"):
+            Settings.load(root=self.root)
+
+
         self.write("config.json", base_config())
         s = Settings.load(root=self.root)
         self.assertEqual(s.log_dir, self.root / "logs")

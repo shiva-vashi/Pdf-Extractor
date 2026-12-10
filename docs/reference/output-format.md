@@ -35,11 +35,11 @@ Written to `<output_dir>/<book_id>/`:
 
 | Field | Meaning |
 |---|---|
-| `has_text_layer` | `false` when the page has no usable text. `winner` is then `null`. |
-| `method` | `score` (the top score won), `llm` (the LLM's choice won), or `no_text_layer`. |
+| `has_text_layer` | `false` when the page has no usable text layer. Its text, if any, then came from OCR (`method: ocr`); `winner` is `null` when OCR found none either. |
+| `method` | `score` (the top score won), `llm` (the LLM's choice won), `ocr` (no text layer; the OCR text won), or `no_text_layer` (no text at all). |
 | `conflict` | `true` when the extractors disagree beyond the threshold. |
 | `llm` | `null` when the LLM wasn't asked. Otherwise `provider`, `model`, `choice` (the ID, or `null`) and `fallback_reason` (empty when the choice was used). |
-| `flags` | Any of `no_text_layer`, `ocr_deferred`, `extractors_disagree`. |
+| `flags` | Any of `no_text_layer`, `ocr` (read by OCR), `ocr_no_text` (OCR found too little: blank page), `ocr_deferred` (OCR off or failed), `extractors_disagree`. |
 
 Each candidate has `same_as_winner`. When it is `true` the candidate's `text` is `null`: its text is exactly the winner's, so it is stored once, in `winner.text`. A candidate that differs keeps its own normalized text, so a reviewer can compare what each library produced. On pages without a text layer every candidate keeps its (empty) text.
 
@@ -54,12 +54,21 @@ Each candidate has `same_as_winner`. When it is `true` the candidate's `text` is
   "pages": 120,
   "text_layer_pages": 118,
   "no_text_layer_pages": [3, 77],
+  "ocr_pages": 1,
+  "no_text_pages": [77],
   "failed_pages": [],
   "failed_extractors": [],
   "extractors": ["pymupdf", "pdfplumber", "pypdf"],
   "scoring_weights": { "script_validity": 0.4, "completeness": 0.3, "agreement": 0.3 },
+  "ocr": { "enabled": true, "engine": "tesseract", "languages": "Latin+Devanagari", "dpi": 300, "mean_confidence": 0.93 },
   "llm": { "enabled": false, "provider": null, "model": null, "choices": 0, "fallbacks": 0 }
 }
 ```
+
+An OCR page's winner (and its candidate, last in `candidates`) has `id` and `library` `tesseract`, and `score`
+and `components.ocr_confidence` hold Tesseract's mean word confidence from 0 to 1.
+
+`no_text_layer_pages` lists every page without a text layer; `ocr_pages` counts those OCR read; `no_text_pages`
+lists the pages left without any text.
 
 A page whose file could not be written is listed in `failed_pages`, and the run exits with code 1.

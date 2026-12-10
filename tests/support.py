@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from config import Settings
 from core.events import LogContext
 from core.exceptions import LlmError
-from core.types import Candidate
+from core.types import Candidate, OcrPage
 
 WEIGHTS = {"script_validity": 0.40, "completeness": 0.30, "agreement": 0.30}
 
@@ -27,6 +28,33 @@ class FakeExtractor:
         if self._error is not None:
             raise self._error
         return list(self._pages)
+
+
+class FakeOcr:
+    """Returns the given text per page (default for any page), or raises the error it was given."""
+
+    name = "tesseract"
+    languages = "eng"
+
+    def __init__(self, pages: dict[int, OcrPage] | None = None, default: OcrPage | None = None,
+                 error: Exception | None = None, fail_after: int = 0) -> None:
+        self.fail_after = fail_after
+        self.pages = pages or {}
+        self.default = default
+        self.error = error
+        self.asked: list[list[int]] = []
+
+    def ocr_pages(self, pdf_path: Path, pages: list[int]) -> Iterator[tuple[int, OcrPage]]:
+        """Yields pages until `fail_after` pages (then raises `error`), like a real engine that stops part way."""
+        self.asked.append(list(pages))
+        for count, page in enumerate(pages):
+            if self.error is not None and count >= self.fail_after:
+                raise self.error
+            read = self.pages.get(page, self.default)
+            if read is not None:
+                yield page, read
+        if self.error is not None:
+            raise self.error
 
 
 class FakeChooser:
@@ -57,6 +85,7 @@ def settings_for(root: Path, **overrides: Any) -> Settings:
         "workers": 1,
         "extractors": {"enabled": ["pymupdf", "pdfplumber"]},
         "scoring": {"weights": dict(WEIGHTS), "conflict_threshold": 0.95},
+        "ocr": {"enabled": False, "languages": "eng", "tessdata_dir": None, "dpi": 300, "iast_fixes": True},
         "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                 "model": "test-model", "timeout_seconds": 5, "only_on_conflict": True},
     }
