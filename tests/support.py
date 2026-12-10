@@ -88,6 +88,7 @@ def settings_for(root: Path, **overrides: Any) -> Settings:
         "ocr": {"enabled": False, "languages": "eng", "tessdata_dir": None, "dpi": 300, "iast_fixes": True},
         "combine": {"enabled": False},
         "docx": {"enabled": False},
+        "pdf": {"enabled": False, "fonts_dir": None},
         "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                 "model": "test-model", "timeout_seconds": 5, "only_on_conflict": True},
     }

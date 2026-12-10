@@ -5,108 +5,14 @@ from unittest import mock
 
 import docx  # python-docx (requirements-dev.txt): these tests build and reopen real Word files
 
+import book_style
 import docx_book
-from book_structure import ENTRY, FOLIO, HEADING, RUNNING, Para
 from core.exceptions import PdfError
-from docx_book import FONT, blocks_of, book_font_size, fit_size, flows, shown, split_pages, write_docx
+from docx_book import write_docx
 
 BOOK = (391.0, 607.0)
-TOP = docx_book.FONT_SIZES_PT[0]  # the largest book size
+TOP = book_style.FONT_SIZES_PT[0]  # the largest book size
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-
-
-def body(*texts: str) -> list[Para]:
-    return [Para(text) for text in texts]
-
-
-class SplitTests(unittest.TestCase):
-    def test_combined_text_splits_at_its_markers(self) -> None:
-        combined = ("--- page 1 ---\nVIVEKACŪDĀMANI\n\n--- page 2 (no text) ---\n\n"
-                    "--- page 3 ---\nline one\n\nline two\n\n--- page 4 (missing) ---\n")
-        self.assertEqual(split_pages(combined), {1: "VIVEKACŪDĀMANI", 2: "", 3: "line one\n\nline two", 4: ""})
-
-    def test_text_before_the_first_marker_and_lookalike_lines_are_not_pages(self) -> None:
-        self.assertEqual(split_pages("preface\n--- page 2 ---\n--- page two ---\n"), {2: "--- page two ---"})
-
-    def test_blank_lines_separate_paragraphs(self) -> None:
-        self.assertEqual(blocks_of("a\nb\n\n \nc"), ["a\nb", "c"])
-        self.assertEqual(blocks_of("  "), [""])
-
-
-class FitTests(unittest.TestCase):
-    def test_a_short_page_keeps_the_book_size(self) -> None:
-        self.assertEqual(fit_size(body("short page"), BOOK, 10.0), 10.0)
-
-    def test_an_overfull_page_is_set_smaller_but_never_below_the_minimum(self) -> None:
-        page = body(*["x" * 60 + "\n" + "y" * 20] * 25)
-        self.assertLess(fit_size(page, BOOK, 10.0), 10.0)
-        self.assertEqual(fit_size(body(*["z" * 60] * 500), BOOK, 10.0), docx_book.MIN_FONT_SIZE_PT)
-
-    def test_devanagari_lines_take_more_room(self) -> None:
-        latin, deva = body(*["a" * 40] * 30), body(*["अ" * 40] * 30)
-        self.assertGreater(docx_book.text_height(deva, 10, 300), docx_book.text_height(latin, 10, 300))
-
-    def test_book_size_is_the_largest_that_nearly_every_page_fits(self) -> None:
-        normal = (body(*["word " * 12] * 18), BOOK)
-        crowded = (body(*["word " * 12] * 40), BOOK)
-        self.assertEqual(book_font_size([normal] * 99 + [crowded]), TOP)  # a few outliers are allowed
-        self.assertLess(book_font_size([normal] * 90 + [crowded] * 10), TOP)
-        self.assertEqual(book_font_size([(body(*["word " * 12] * 400), BOOK)]), docx_book.FONT_SIZES_PT[-1])
-
-    def test_larger_headings_are_measured_at_their_own_size(self) -> None:
-        line = "a heading of a few words"
-        self.assertGreater(docx_book.text_height([Para(line, HEADING)], 10, 300), docx_book.text_height(body(line), 10, 300))
-
-    def test_running_headers_and_page_numbers_take_no_room_in_the_text(self) -> None:
-        self.assertEqual(docx_book.text_height([Para("Vivekacudamani", RUNNING), Para("184", FOLIO)], 10, 300), 0.0)
-
-    def test_prose_is_measured_with_room_for_word_wrapping(self) -> None:
-        prose = Para(("word " * 13 + "\n") * 9 + "last")
-        listed = Para(prose.text.replace("word ", "item ", 1) + "\n" + "x" * 5)  # a short line: keeps its lines
-        self.assertTrue(docx_book.flows(prose))
-        self.assertGreater(docx_book.text_height([prose], 10, 300),
-                           docx_book.text_height([Para(" ".join(prose.text.split()), docx_book.BODY)], 10, 300) * 0.99)
-        self.assertFalse(docx_book.flows(listed))
-
-    def test_contents_entries_have_no_gap_between_them(self) -> None:
-        entries = [Para("1. Devoted Dedication", ENTRY, page_ref="1")] * 2
-        self.assertLess(docx_book.text_height(entries, 10, 300), docx_book.text_height(body(*["x"] * 2), 10, 300))
-
-
-class SpreadTests(unittest.TestCase):
-    def test_a_well_filled_page_opens_its_spacing_to_fill_the_page_up_to_a_limit(self) -> None:
-        width, height = BOOK[0] - 2 * docx_book.MARGIN_PT, (BOOK[1] - 2 * docx_book.MARGIN_PT) * docx_book.FILL_LIMIT
-        page = body(*["x" * 40] * 25)
-        factor = docx_book.spread(page, BOOK, 10.0)
-        self.assertGreater(factor, 1.0)
-        self.assertAlmostEqual(docx_book.text_height(page, 10.0, width) * factor, height, delta=1)
-        self.assertEqual(docx_book.spread(body(*["x" * 40] * 17), BOOK, 10.0), docx_book.MAX_SPREAD)
-
-    def test_a_short_or_full_page_keeps_normal_spacing(self) -> None:
-        self.assertEqual(docx_book.spread(body("the last few lines of a chapter"), BOOK, 10.0), 1.0)
-        self.assertEqual(docx_book.spread(body(*["x" * 40] * 60), BOOK, 10.0), 1.0)
-        self.assertEqual(docx_book.spread([Para("184", FOLIO)], BOOK, 10.0), 1.0)
-
-
-class FlowTests(unittest.TestCase):
-    def test_prose_flows_into_one_justified_paragraph(self) -> None:
-        prose = Para("When this state is veiled by tamas and disturbed by\nrajas, the mind starts seeing things other than\n"
-                     "Reality.")
-        self.assertTrue(flows(prose))
-        self.assertEqual(shown(prose),
-                         "When this state is veiled by tamas and disturbed by rajas, the mind starts seeing things "
-                         "other than Reality.")
-
-    def test_short_lines_such_as_a_title_page_keep_their_lines(self) -> None:
-        self.assertFalse(flows(Para("VIVEKACŪDĀMANI\nविवेकचूडामणि")))
-
-    def test_verses_lists_and_other_kinds_keep_their_lines(self) -> None:
-        verse = Para("sattvam visuddham jalavattathapi tabhyam militva,\nyatratmabimbah pratibimbitah san. (117)")
-        listed = Para("(1) absence of right judgement and contrary judgement\n(2) doubt\n(3) want of belief")
-        for para in (verse, listed, Para("one line only"), Para("Vivekacudamani\nsecond line", RUNNING)):
-            with self.subTest(para.text[:20]):
-                self.assertFalse(flows(para))
-                self.assertEqual(shown(para), para.text)
 
 
 class WriteDocxTests(unittest.TestCase):
@@ -131,16 +37,16 @@ class WriteDocxTests(unittest.TestCase):
         self.assertEqual(len(document.sections), 3)  # each book page is a section, so it starts a new page
         section = document.sections[0]
         self.assertEqual((round(section.page_width.pt), round(section.page_height.pt)), (391, 607))
-        self.assertEqual(round(section.left_margin.pt), docx_book.MARGIN_PT)
+        self.assertEqual(round(section.left_margin.pt), book_style.MARGIN_PT)
         self.assertEqual([p.text for p in document.paragraphs],
                          ["VIVEKACŪDĀMANI\nविवेकचूडामणि", "", "Introduction", "The study of any science"])
         self.assertIsNone(document.paragraphs[0].alignment)  # a book without contents: plain, left-aligned text
         self.assertEqual([p.paragraph_format.page_break_before for p in document.paragraphs], [None] * 4)
         normal = document.styles["Normal"]
-        self.assertEqual((normal.font.name, normal.font.size.pt), (FONT, TOP))
+        self.assertEqual((normal.font.name, normal.font.size.pt), (book_style.FONT, TOP))
         fonts = normal.element.rPr.rFonts
         self.assertEqual(fonts.get("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}cs"),
-                         docx_book.DEVANAGARI_FONT)
+                         book_style.DEVANAGARI_FONT)
         devanagari, latin = document.paragraphs[0].paragraph_format, document.paragraphs[2].paragraph_format
         self.assertGreater(devanagari.line_spacing, latin.line_spacing)
 
@@ -208,7 +114,7 @@ class WriteDocxTests(unittest.TestCase):
 
     def test_unknown_page_sizes_use_the_default(self) -> None:
         document = docx.Document(str(self.build("--- page 1 ---\na\n", {}).path))
-        self.assertEqual(round(document.sections[0].page_width.pt), round(docx_book.DEFAULT_PAGE_PT[0]))
+        self.assertEqual(round(document.sections[0].page_width.pt), round(book_style.DEFAULT_PAGE_PT[0]))
 
     def test_missing_or_markerless_combined_text_is_an_error(self) -> None:
         with self.assertRaisesRegex(PdfError, "doesn't exist"):
@@ -231,7 +137,7 @@ class WriteDocxTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.folder.iterdir()), ["combined.txt"])
 
     def test_page_sizes_come_from_the_pdf_or_are_empty(self) -> None:
-        self.assertEqual(docx_book.pdf_page_sizes(Path(self._tmp.name) / "missing.pdf"), {})
+        self.assertEqual(book_style.pdf_page_sizes(Path(self._tmp.name) / "missing.pdf"), {})
 
 
 if __name__ == "__main__":

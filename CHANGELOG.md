@@ -39,6 +39,16 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
+- Optional PDF: `<book_id>/<book_id>.pdf`, the combined text set like the Word file (same page sizes, fonts,
+  headings, justified prose, running headers and page numbers), with contents entries linked to their chapters
+  and chapters as bookmarks in the outline. Drawn by the app with fpdf2 (LGPL-3.0) and uharfbuzz (Apache-2.0)
+  for Devanagari shaping, both new dependencies installed in `.venv`; fonts from Windows' font folder or
+  `pdf.fonts_dir`. Every line is measured with the real font, so pages fill evenly and stay one per book page.
+  Turned on by `pdf.enabled` (off by default; turns the combined text on too) or `--pdf`, off for one run with
+  `--no-pdf`; `--pdf-only` rebuilds it from the existing `combined.txt`. Log events `pdf.done`, `pdf.fail`.
+  About 35 seconds for a 750-page book.
+- `book_style.py`: how a book is set (fonts, sizes, spacing, alignment, header and footer, each page's size),
+  shared by the Word file and the PDF. Moved out of `docx_book.py` without changing the Word file.
 - The Word file is set like a printed book. Contents entries link to their chapters, with dotted leaders to
   right-aligned page numbers. Chapter headings are bold and centred in Word's Heading 1 style (Heading 2 for
   lettered sub-entries), so they show in the navigation pane and become PDF bookmarks. Prose is justified (its

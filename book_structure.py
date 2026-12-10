@@ -15,6 +15,10 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
+from pathlib import Path
+
+from combine import COMBINED_FILE
+from core.exceptions import PdfError
 
 # Paragraph kinds
 BODY = "body"
@@ -27,9 +31,6 @@ ENTRY = "entry"  # a contents entry, linked to its heading
 RUNNING = "running"  # the running header at the top of a page
 FOLIO = "folio"  # the page number at the foot of a page
 
-CENTRED = frozenset({VERSE, TITLE, HEADING, SUBHEADING, SUBTITLE, RUNNING, FOLIO})
-BOLD = frozenset({TITLE, HEADING, SUBHEADING})
-SCALE = {TITLE: 1.3, HEADING: 1.3, SUBHEADING: 1.1, RUNNING: 0.85, FOLIO: 0.85}  # text size against the body's
 
 TOP_LINES = 4  # a heading is among a page's first lines
 MATCH_RATIO = 0.8  # how closely a heading must read like its contents entry (letters only, accents ignored)
@@ -41,6 +42,7 @@ _LABEL = re.compile(r"^\s*(?:\((?P<a>\w{1,3})\)|(?P<b>\w{1,3})[.)])\s*")
 _NUMBERED = re.compile(r"^\s*(?:\(\w{1,3}\)|\d{1,3}[.)]|[a-z][.)])\s*\S")
 _VERSES = re.compile(r"^\(\s*\d+\s*(?:[-–]\s*\d+)?\s*\)$")
 _DEVANAGARI = re.compile("[ऀ-ॿ]")
+_MARKER = re.compile(r"^--- page (\d+)(?: \((?:no text|missing|unreadable)\))? ---$")
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,30 @@ def norm(text: str) -> str:
 def label_of(line: str) -> str:
     match = _LABEL.match(line)
     return (match.group("a") or match.group("b")).lower() if match else ""
+
+
+def split_pages(combined: str) -> dict[int, str]:
+    """combined.txt's text by page number. Text before the first marker is ignored; a page without text is ""."""
+    pages: dict[int, list[str]] = {}
+    current: list[str] | None = None
+    for line in combined.splitlines():
+        match = _MARKER.match(line)
+        if match:
+            current = pages.setdefault(int(match.group(1)), [])
+        elif current is not None:
+            current.append(line)
+    return {page: "\n".join(lines).strip("\n") for page, lines in pages.items()}
+
+
+def read_pages(folder: Path) -> dict[int, str]:
+    """The book's pages from `folder`/combined.txt. Raises PdfError when it's missing or has no page markers."""
+    source = folder / COMBINED_FILE
+    if not source.is_file():
+        raise PdfError(f"no combined text to build from: {source} doesn't exist")
+    pages = split_pages(source.read_text(encoding="utf-8"))
+    if not pages:
+        raise PdfError(f"{source} has no '--- page N ---' markers")
+    return pages
 
 
 def blocks_of(text: str) -> list[str]:

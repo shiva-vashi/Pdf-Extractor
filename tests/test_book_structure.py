@@ -1,7 +1,7 @@
 import unittest
 
 from book_structure import (BODY, ENTRY, FOLIO, HEADING, RUNNING, SUBHEADING, SUBTITLE, TITLE, VERSE, Para, label_of,
-                            lay_out, norm)
+                            blocks_of, lay_out, norm, split_pages)
 
 
 def kinds(paras: list[Para]) -> list[tuple[str, str]]:
@@ -98,6 +98,20 @@ class ContentsTests(unittest.TestCase):
         layout = lay_out(pages)
         links = [p.link for p in layout[1] if p.kind == ENTRY]
         self.assertEqual(links, ["chapter_1", "chapter_1"])
+
+
+class SplitTests(unittest.TestCase):
+    def test_combined_text_splits_at_its_markers(self) -> None:
+        combined = ("--- page 1 ---\nVIVEKACŪDĀMANI\n\n--- page 2 (no text) ---\n\n"
+                    "--- page 3 ---\nline one\n\nline two\n\n--- page 4 (missing) ---\n")
+        self.assertEqual(split_pages(combined), {1: "VIVEKACŪDĀMANI", 2: "", 3: "line one\n\nline two", 4: ""})
+
+    def test_text_before_the_first_marker_and_lookalike_lines_are_not_pages(self) -> None:
+        self.assertEqual(split_pages("preface\n--- page 2 ---\n--- page two ---\n"), {2: "--- page two ---"})
+
+    def test_blank_lines_separate_paragraphs(self) -> None:
+        self.assertEqual(blocks_of("a\nb\n\n \nc"), ["a\nb", "c"])
+        self.assertEqual(blocks_of("  "), [""])
 
 
 if __name__ == "__main__":

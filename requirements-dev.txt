@@ -1,6 +1,6 @@
 # Development and test tooling. Not needed to run the extractor. The unit tests fake every PDF and OCR library,
-# so they run without them; the one exception is python-docx, which the Word file tests use to build and reopen
-# real documents.
+# so they run without them; the exceptions are python-docx and fpdf2 (with uharfbuzz), which the Word file and PDF
+# tests use to build real documents.
 #   pip install -r requirements-dev.txt
 -c constraints.txt
 pytest>=9.2,<10
@@ -9,3 +9,5 @@ coverage>=7.18
 ruff>=0.17.6
 mypy>=2.4.1
 python-docx>=1.2
+fpdf2>=2.9
+uharfbuzz>=0.57
