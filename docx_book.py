@@ -2,41 +2,31 @@
 
     <output_dir>/<book_id>/<book_id>.docx
 
-combined.txt is split at its `--- page N ---` markers and each book page starts a new Word page at the PDF's page
-size, so Word's page numbers match the PDF's. The marker lines are dropped; the text keeps its line breaks. Edit
-combined.txt and rebuild with --docx-only to carry the edits into the Word file.
+Each book page is a Word section and page of its own at the PDF's page size, so Word's page numbers match the
+PDF's. Edit combined.txt and rebuild with --docx-only to carry the edits into the Word file.
 
-Scanned PDFs carry no fonts, so the text uses Palatino Linotype (a close match for most printed books, and it has
-the IAST marks) with Nirmala UI for Devanagari; both ship with Windows.
+How the book is set (fonts, sizes, spacing, alignment, header and footer) comes from book_style.py, shared with the
+PDF; this module only writes it as Word: chapter headings in Word's heading styles (so they show in the navigation
+pane and become bookmarks in a PDF saved from Word), contents entries as links to bookmarks on their headings with
+a dotted leader to the page number, the running header in each section's Word header and the page number in its
+footer.
 """
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from combine import COMBINED_FILE
+from book_structure import HEADING, SUBHEADING, read_pages
+from book_style import (BOLD, DEVANAGARI_FONT, FONT, ITALIC, LINE_SPACING, MARGIN_PT, RUNNING, SCALE, PagePlan,
+                        alignment, line_spacing, own_size, paragraph_gap, plan_book, shown)
 from core.exceptions import PdfError
 
-FONT = "Palatino Linotype"
-DEVANAGARI_FONT = "Nirmala UI"
-# The book's text size is the largest of these at which nearly every page (all but OUTLIER_SHARE) fits on one
-# Word page; the few that don't are set smaller, down to MIN_FONT_SIZE_PT, so no page runs onto the next.
-FONT_SIZES_PT = (10.0, 9.5, 9.0, 8.5, 8.0)
-OUTLIER_SHARE = 0.02
-MIN_FONT_SIZE_PT = 6.0
-MARGIN_PT = 36
-# Fixed line spacing, as a multiple of the font size: Devanagari needs more room for its vowel signs.
-LINE_SPACING = 1.2
-DEVANAGARI_LINE_SPACING = 1.35
-PARAGRAPH_GAP = 0.6
-FILL_LIMIT = 0.96  # fill at most this much of the page height: room for Word's own spacing and kerning
-# Average character width in ems, measured on printed book text in these fonts (0.444), rounded up.
-CHAR_WIDTH_EM = 0.45
-_DEVANAGARI = re.compile("[\u0900-\u097F]")
-DEFAULT_PAGE_PT = (432.0, 648.0)  # 6 x 9 inches, a common book size, when the PDF's own size can't be read
-_MARKER = re.compile(r"^--- page (\d+)(?: \((?:no text|missing|unreadable)\))? ---$")
+if TYPE_CHECKING:
+    from docx.oxml.text.font import CT_RPr
+    from docx.text.font import Font
+    from docx.text.paragraph import Paragraph
 
 
 @dataclass
@@ -52,83 +42,17 @@ def docx_path(folder: Path, book_id: str) -> Path:
     return folder / f"{book_id}.docx"
 
 
-def split_pages(combined: str) -> dict[int, str]:
-    """combined.txt's text by page number. Text before the first marker is ignored; a page without text is ""."""
-    pages: dict[int, list[str]] = {}
-    current: list[str] | None = None
-    for line in combined.splitlines():
-        match = _MARKER.match(line)
-        if match:
-            current = pages.setdefault(int(match.group(1)), [])
-        elif current is not None:
-            current.append(line)
-    return {page: "\n".join(lines).strip("\n") for page, lines in pages.items()}
-
-
-def blocks_of(text: str) -> list[str]:
-    """A page's paragraphs: blocks of lines separated by blank lines. A page without text is one empty block."""
-    return [block.strip("\n") for block in re.split(r"\n\s*\n", text) if block.strip()] or [""]
-
-
-def line_spacing(block: str) -> float:
-    return DEVANAGARI_LINE_SPACING if _DEVANAGARI.search(block) else LINE_SPACING
-
-
-def text_height(blocks: list[str], size: float, width: float) -> float:
-    """Estimated height in points of `blocks` set at `size` in a column `width` points wide."""
-    per_line = max(1, int(width / (size * CHAR_WIDTH_EM)))  # characters that fit on one line
-    height = 0.0
-    for block in blocks:
-        lines = sum(max(1, -(-len(line.rstrip()) // per_line)) for line in block.split("\n"))
-        height += lines * size * line_spacing(block) + size * PARAGRAPH_GAP
-    return height
-
-
-def fit_size(blocks: list[str], size: tuple[float, float], font: float) -> float:
-    """The font size for one book page: `font`, or smaller (in half points) when its text would otherwise run onto
-    a second Word page and shift every later page."""
-    width, height = size[0] - 2 * MARGIN_PT, (size[1] - 2 * MARGIN_PT) * FILL_LIMIT
-    while font > MIN_FONT_SIZE_PT and text_height(blocks, font, width) > height:
-        font -= 0.5
-    return font
-
-
-def book_font_size(pages: list[tuple[list[str], tuple[float, float]]]) -> float:
-    """The largest of FONT_SIZES_PT at which at most OUTLIER_SHARE of the pages need a smaller size."""
-    allowed = int(len(pages) * OUTLIER_SHARE)
-    for font in FONT_SIZES_PT:
-        if sum(1 for blocks, size in pages if fit_size(blocks, size, font) < font) <= allowed:
-            return font
-    return FONT_SIZES_PT[-1]
-
-
-def pdf_page_sizes(pdf_path: Path) -> dict[int, tuple[float, float]]:
-    """Each page's size in points; empty when the PDF can't be read (the default size is used instead)."""
-    try:
-        import pymupdf
-
-        with pymupdf.open(pdf_path) as doc:
-            return {n: (page.rect.width, page.rect.height) for n, page in enumerate(doc, start=1)}
-    except Exception:
-        return {}
-
-
 def write_docx(folder: Path, book_id: str, sizes: dict[int, tuple[float, float]]) -> DocxResult:
     """Write `folder`/<book_id>.docx from `folder`/combined.txt. Raises PdfError on failure."""
-    source = folder / COMBINED_FILE
-    if not source.is_file():
-        raise PdfError(f"no combined text to build the Word file from: {source} doesn't exist")
+    pages = read_pages(folder)
     try:
-        pages = split_pages(source.read_text(encoding="utf-8"))
-        if not pages:
-            raise PdfError(f"{source} has no '--- page N ---' markers")
-        layout = {n: (blocks_of(pages[n]), sizes.get(n, DEFAULT_PAGE_PT)) for n in sorted(pages)}
-        builder = _Builder(book_font_size(list(layout.values())))
-        for page_no, (blocks, size) in layout.items():
-            builder.add_page(page_no, blocks, size)
+        plan = plan_book(pages, sizes)
+        builder = _Builder(plan.font)
+        for page in plan.pages:
+            builder.add_page(page)
         result = DocxResult(path=docx_path(folder, book_id), pages=len(pages),
-                            text_pages=sum(1 for text in pages.values() if text.strip()), font_size=builder.font,
-                            shrunk_pages=builder.shrunk)
+                            text_pages=sum(1 for text in pages.values() if text.strip()), font_size=plan.font,
+                            shrunk_pages=plan.shrunk_pages)
         builder.save(result.path)
     except PdfError:
         raise
@@ -137,8 +61,34 @@ def write_docx(folder: Path, book_id: str, sizes: dict[int, tuple[float, float]]
     return result
 
 
+def _set_fonts(rpr: CT_RPr) -> None:
+    """Palatino for Latin text, Nirmala UI for Devanagari."""
+    from docx.oxml.ns import qn
+
+    fonts = rpr.get_or_add_rFonts()
+    for attribute in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+        fonts.attrib.pop(qn(attribute), None)  # a theme font would override the named one
+    for attribute in ("w:ascii", "w:hAnsi", "w:eastAsia"):
+        fonts.set(qn(attribute), FONT)
+    fonts.set(qn("w:cs"), DEVANAGARI_FONT)  # Word sets Devanagari with the complex-script font and size
+
+
+def _set_size(font: Font, rpr: CT_RPr, size: float) -> None:
+    """The text size, for Latin text and (szCs) Devanagari alike."""
+    from docx.oxml.ns import qn
+    from docx.shared import Pt
+
+    font.size = Pt(size)
+    old = rpr.find(qn("w:szCs"))
+    if old is not None:
+        rpr.remove(old)
+    sz = rpr.find(qn("w:sz"))
+    assert sz is not None  # font.size just set it
+    sz.addnext(rpr.makeelement(qn("w:szCs"), {qn("w:val"): str(round(size * 2))}))  # the schema wants it after sz
+
+
 class _Builder:
-    """One paragraph per block of text; each book page starts on a new Word page."""
+    """One paragraph per paragraph of the page's layout; each book page is a Word section and page of its own."""
 
     def __init__(self, font: float) -> None:
         from docx import Document
@@ -149,65 +99,123 @@ class _Builder:
         body = self.document.element.body
         for paragraph in list(body.iterchildren(qn("w:p"))):
             body.remove(paragraph)  # the template's empty first paragraph would become a blank first page
+        from docx.shared import RGBColor
+
         normal = self.document.styles["Normal"]
         normal.font.name = FONT
-        normal.font.size = Pt(font)
-        rpr = normal.element.get_or_add_rPr()
-        fonts = rpr.get_or_add_rFonts()
-        for attribute in ("w:ascii", "w:hAnsi", "w:eastAsia"):
-            fonts.set(qn(attribute), FONT)
-        fonts.set(qn("w:cs"), DEVANAGARI_FONT)  # Word sets Devanagari with the complex-script font and size
-        if rpr.find(qn("w:szCs")) is None:
-            size_cs = rpr.makeelement(qn("w:szCs"), {qn("w:val"): str(round(font * 2))})
-            rpr.find(qn("w:sz")).addnext(size_cs)  # the schema wants szCs right after sz
+        _set_fonts(normal.element.get_or_add_rPr())
+        _set_size(normal.font, normal.element.get_or_add_rPr(), font)
         normal.paragraph_format.space_before = Pt(0)
-        self.size: tuple[float, float] | None = None
+        for name in ("Heading 1", "Heading 2"):  # book headings: the body font in black, not the template's blue
+            style = self.document.styles[name]
+            style.font.bold, style.font.italic = True, False
+            style.font.color.rgb = RGBColor(0, 0, 0)
+            _set_fonts(style.element.get_or_add_rPr())
+            style.paragraph_format.space_before = Pt(0)
+        self.bookmarks = 0
         self.count = 0
-        self.shrunk: list[int] = []
         self.font = font
 
-    def _page_setup(self, size: tuple[float, float]) -> bool:
-        """Set the page size; True when that took a new section (which itself starts a new page)."""
-        from docx.enum.section import WD_SECTION
+    def _page_setup(self, size: tuple[float, float], header: str, footer: str) -> None:
+        """Each book page is a Word section of its own (which starts a new page), at its PDF page's size, with its
+        running header in the Word header and its page number in the footer."""
         from docx.shared import Pt
 
-        if self.size == size:
-            return False
-        new = self.size is not None
-        section = self.document.add_section(WD_SECTION.NEW_PAGE) if new else self.document.sections[-1]
+        if self.count:
+            self._section_break()
+        section = self.document.sections[-1]
         section.page_width, section.page_height = Pt(size[0]), Pt(size[1])
         for side in ("top_margin", "bottom_margin", "left_margin", "right_margin"):
             setattr(section, side, Pt(MARGIN_PT))
         section.header_distance = section.footer_distance = Pt(MARGIN_PT / 2)
-        self.size = size
-        return new
+        for part, text, italic in ((section.header, header, RUNNING in ITALIC), (section.footer, footer, False)):
+            part.is_linked_to_previous = False  # its own text, even when empty
+            self._margin_text(part.paragraphs[0], text, italic)
 
-    def add_page(self, page_no: int, blocks: list[str], size: tuple[float, float]) -> None:
-        from docx.enum.text import WD_LINE_SPACING
-        from docx.oxml.ns import qn
+    def _section_break(self) -> None:
+        """End the previous page's section on its own last paragraph. (python-docx's add_section adds an empty
+        paragraph for the break, a blank line that would take room on every page.) The new section starts without
+        header and footer references, as in add_section."""
+        body = self.document.element.body
+        sentinel = body.get_or_add_sectPr()
+        body.p_lst[-1].set_sectPr(sentinel.clone())
+        for reference in sentinel.xpath("w:headerReference|w:footerReference"):
+            sentinel.remove(reference)
+
+    def _margin_text(self, paragraph: Paragraph, text: str, italic: bool) -> None:
+        from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
         from docx.shared import Pt
 
-        new_section = self._page_setup(size)
-        font = fit_size(blocks, size, self.font)
-        if font < self.font:
-            self.shrunk.append(page_no)
-        for number, block in enumerate(blocks):
-            # python-docx turns each \n into a line break, so the page keeps its lines (verses stay verses)
-            paragraph = self.document.add_paragraph()
-            if block:
-                run = paragraph.add_run("\n".join(line.rstrip() for line in block.split("\n")))
-                if font < self.font:
-                    run.font.size = Pt(font)
-                    rpr = run._r.get_or_add_rPr()
-                    rpr.find(qn("w:sz")).addnext(rpr.makeelement(qn("w:szCs"), {qn("w:val"): str(round(font * 2))}))
+        own = self.font * SCALE[RUNNING]
+        if text:
+            run = paragraph.add_run(text)
+            _set_size(run.font, run._r.get_or_add_rPr(), own)
+            run.font.italic = italic or None
+        fmt = paragraph.paragraph_format
+        fmt.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        fmt.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        fmt.line_spacing = Pt(own * LINE_SPACING)
+        fmt.space_after = Pt(0)
+
+    def add_page(self, page: PagePlan) -> None:
+        from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING, WD_TAB_ALIGNMENT, WD_TAB_LEADER
+        from docx.shared import Pt
+
+        self._page_setup(page.size, page.header, page.footer)
+        aligned = {"center": WD_ALIGN_PARAGRAPH.CENTER, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY}
+        for para in page.paras:
+            style = {HEADING: "Heading 1", SUBHEADING: "Heading 2"}.get(para.kind)
+            paragraph = self.document.add_paragraph(style=style)
+            own = own_size(para, page.font)
+            if para.text:
+                # python-docx turns each \n into a line break, so verses and lists keep their lines
+                text = shown(para)
+                run = paragraph.add_run(f"{text}\t{para.page_ref}" if para.page_ref else text)
+                if own != self.font:
+                    _set_size(run.font, run._r.get_or_add_rPr(), own)
+                run.font.bold = True if para.kind in BOLD else None
+                if para.link:
+                    self._link(paragraph, para.link)
+            if para.anchor:
+                self._bookmark(paragraph, para.anchor)
             fmt = paragraph.paragraph_format
             # Exact spacing keeps every page's height predictable, so no page runs onto the next
             fmt.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-            fmt.line_spacing = Pt(font * line_spacing(block))
-            fmt.space_after = Pt(font * PARAGRAPH_GAP)
-            if number == 0 and self.count and not new_section:
-                fmt.page_break_before = True
+            fmt.line_spacing = Pt(own * line_spacing(para.text) * page.stretch)
+            fmt.space_after = Pt(paragraph_gap(para, page.font) * page.stretch)
+            fmt.keep_with_next = False  # headings: the page break is the book's, not Word's
+            fmt.alignment = aligned.get(alignment(para))
+            if para.page_ref:
+                fmt.tab_stops.add_tab_stop(Pt(page.size[0] - 2 * MARGIN_PT), WD_TAB_ALIGNMENT.RIGHT,
+                                           WD_TAB_LEADER.DOTS)
         self.count += 1
+
+    def _bookmark(self, paragraph: Paragraph, name: str) -> None:
+        """A bookmark around the paragraph's text, for contents links to jump to."""
+        from docx.oxml.ns import qn
+
+        p = paragraph._p
+        attrs = {qn("w:id"): str(self.bookmarks)}
+        start = p.makeelement(qn("w:bookmarkStart"), {**attrs, qn("w:name"): name})
+        ppr = p.find(qn("w:pPr"))
+        if ppr is not None:
+            ppr.addnext(start)  # the schema wants pPr first
+        else:
+            p.insert(0, start)
+        p.append(p.makeelement(qn("w:bookmarkEnd"), attrs))
+        self.bookmarks += 1
+
+    @staticmethod
+    def _link(paragraph: Paragraph, anchor: str) -> None:
+        """Make the paragraph's text a link to the bookmark `anchor` (Ctrl+click in Word; a plain click in a PDF)."""
+        from docx.oxml.ns import qn
+
+        p = paragraph._p
+        link = p.makeelement(qn("w:hyperlink"), {qn("w:anchor"): anchor, qn("w:history"): "1"})
+        runs = p.findall(qn("w:r"))
+        runs[0].addprevious(link)
+        for run in runs:
+            link.append(run)
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

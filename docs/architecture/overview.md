@@ -12,7 +12,10 @@ ocr/               tesseract.py (tesserocr, parallel page ranges), __init__.py (
 llm/               ollama.py (HTTP, stdlib only), __init__.py (factory, fallback)
 output.py          page and manifest paths and writes
 combine.py         combined.txt rebuilt from a book's page files
-docx_book.py       .docx from combined.txt: one Word page per book page, font size fitted per book
+book_structure.py  contents, chapter headings, running headers and page numbers found in combined.txt
+book_style.py      how the book is set, shared by both outputs: fonts, sizes, spacing, alignment, header/footer
+docx_book.py       .docx from the shared plan: sections, Word headings, bookmarks and links
+pdf_book.py        .pdf from the shared plan, drawn with fpdf2 (HarfBuzz shaping), lines measured exactly
 core/              events.py (LogContext, ECS JSON), types.py, protocols.py, exceptions.py
 utilities/files.py safe names, JSON read, atomic JSON write
 ```
@@ -34,6 +37,9 @@ utilities/files.py safe names, JSON read, atomic JSON write
 7. When `docx.enabled` (or `--docx`) is on, `combined.txt` is split back into pages and written into
    `<book_id>.docx`, one Word page per book page at the PDF's page sizes. `--docx-only` does this alone from the
    existing `combined.txt`, so edits made to it carry over.
+8. When `pdf.enabled` (or `--pdf`) is on, the same plan is drawn as `<book_id>.pdf` (`--pdf-only` alone).
+   `book_structure` finds what each paragraph is, `book_style.plan_book` sets each page, and `docx_book` and
+   `pdf_book` only write that plan in their format, so a style change reaches both.
 
 ## Seams
 

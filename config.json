@@ -28,6 +28,10 @@
   "docx": {
     "enabled": false
   },
+  "pdf": {
+    "enabled": false,
+    "fonts_dir": null
+  },
   "llm": {
     "enabled": false,
     "provider": "ollama",
