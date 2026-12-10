@@ -24,7 +24,8 @@ src/pdf_extractor/
                             book_style.py (how the book is set, shared by both outputs),
                             docx_book.py (.docx from the plan), html_book.py (.html from the plan,
                             printed to PDF by any browser), page_roles.py (printed-page conventions: verse,
-                            transliteration, translation, indents, outer-edge page numbers, contents columns)
+                            transliteration, translation, list items, indents, outer-edge page numbers,
+                            contents columns)
   core/                     events.py (LogContext, ECS JSON), types.py, protocols.py, exceptions.py
   utilities/                files.py (safe names, JSON read, atomic writes), text.py (page ranges, char counts)
 tests/                      unit tests and shared fakes (support.py)

@@ -137,6 +137,8 @@ no package.
   - prose justified with a first-line indent, except the first paragraph after a heading or verse block and a
     paragraph that continues from the page before (the page before ran on, or it starts in lower case); a
     paragraph that runs on to the next page has its last line justified too;
+  - a list item ("(a) ...", "1. ...") with its label hanging in a gutter and its justified lines lined up after
+    it, in the Word file too; a page's only "17. ..." paragraph counts as a verse's translation, not a list;
   - the contents as a table: section label, title, the verses it covers (when the book lists them, with the
     column headings above), and the page, each entry linked to its chapter. Without a verses column the title
     has a dotted leader to the page.

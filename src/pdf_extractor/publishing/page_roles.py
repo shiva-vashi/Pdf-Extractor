@@ -39,6 +39,7 @@ TRANSLATION_NUMBER = re.compile(r"^\s*\d{1,4}(?:\s*[-–]\s*\d{1,4})?\.\s+")  # 
 _SENTENCE_END = re.compile(r"[.!?:;)\]\"'”’]\s*$")
 _ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100}
 _LABEL = re.compile(r"^\s*(\(\w{1,3}\)|\w{1,3}[.)])\s+")
+_NUMBER_LABEL = re.compile(r"\d{1,2}\.")  # "17.": how a verse's translation is numbered, and some lists' items
 _VERSES = re.compile(r"\s+(\d{1,4}(?:\s*[-–]\s*\d{1,4})?)$")
 VERSES_SHARE = 0.6  # the contents has a verses column when at least this share of its entries end with verses
 
@@ -80,6 +81,9 @@ def role_of(para: Para, previous: str) -> str:
         return TRANSLITERATION
     if previous == TRANSLITERATION and TRANSLATION_NUMBER.match(para.text):
         return TRANSLATION
+    # The transliteration's last line, set apart by a blank line in the OCR text: it ends with the verse number.
+    if previous == TRANSLITERATION and _latin(para.text) and VERSE_NUMBER.search(para.text):
+        return TRANSLITERATION
     if list_label(para):
         return LIST_ITEM
     return PROSE
@@ -105,10 +109,18 @@ class Placed:
 def place_page(paras: list[Para], continued: bool) -> list[Placed]:
     """Each paragraph of a page with its role and indent. `continued`: the previous page's last paragraph was prose
     that didn't end its sentence, so this page's first paragraph carries on from it."""
+    roles: list[str] = []
+    for para in paras:
+        roles.append(role_of(para, roles[-1] if roles else OTHER))
+    # A page's only "17. ..." item is a verse's translation whose verse the page doesn't show (it is on the page
+    # before, or OCR garbled its transliteration), not a list: a numbered list has several items.
+    numbered = [i for i, para in enumerate(paras) if roles[i] == LIST_ITEM
+                and _NUMBER_LABEL.fullmatch(list_label(para))]
+    if len(numbered) == 1:
+        roles[numbered[0]] = PROSE
     placed: list[Placed] = []
     previous = OTHER
-    for index, para in enumerate(paras):
-        role = role_of(para, previous)
+    for index, (para, role) in enumerate(zip(paras, roles)):
         follows_prose = previous in (PROSE, LIST_ITEM) if index else not (continued or _lower_start(para))
         indent = role == PROSE and flows(para) and follows_prose
         placed.append(Placed(para, role, indent))

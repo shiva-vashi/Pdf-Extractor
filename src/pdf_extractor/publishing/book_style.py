@@ -47,7 +47,7 @@ JOINED_LINE = 1.6
 # A list item: its label ("(1)", "1.", "(a)", "a)", "(iv)") hangs in a gutter this many ems wide, and every line of
 # its text lines up after it, as in print.
 LIST_HANG_EM = 2.2
-_LIST_LABEL = re.compile(r"^\s*(\((?:\d{1,2}|[a-z]|[ivx]{1,4})\)|\d{1,2}[.)]|[a-z][.)])\s+(?=\S)")
+_LIST_LABEL = re.compile(r"^\s*(\((?:\d{1,2}|[a-z]|[ivx]{1,4})\)|\d{1,2}[.)]|[a-z][.)])(?:\s+(?=\S)|(?=[A-Z]))")
 _VERSE_END = re.compile(r"\(\d+\)$")  # a transliterated verse ends with its number: "... jadam. (117)"
 FILL_LIMIT = 0.96  # fill at most this much of the page height: room for the renderer's own spacing and kerning
 # Average character width in ems, measured on printed book text in these fonts (0.444), rounded up.
@@ -106,8 +106,9 @@ def flows(para: Para) -> bool:
 
 
 def list_label(para: Para) -> str:
-    """The label of a list item ("(1)", "1.", "(a)"): a prose paragraph that starts with one. Empty otherwise."""
-    if not flows(para):
+    """The label of a list item ("(1)", "1.", "(a)"): a prose paragraph, or a single line, that starts with one.
+    Empty otherwise; a list of short lines keeps its lines."""
+    if not (flows(para) or (para.kind == BODY and "\n" not in para.text.strip())):
         return ""
     match = _LIST_LABEL.match(para.text)
     return match.group(1) if match else ""

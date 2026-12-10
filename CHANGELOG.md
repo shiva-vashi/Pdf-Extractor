@@ -60,10 +60,14 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `run.ps1` and `scripts/setup-env.ps1` also work in PowerShell 7 on Linux and macOS.
 
 ### Fixed
-- OCR moved the hanging labels of a list ((a), (b), ... or (1), (2), ...) and the page number into the middle of
-  the page, away from their items (Vivekacudamani pages 319, 324, 356, 357). A page whose text has two or more
-  lines that are only a label is now read again as a single column, and that reading is kept when it detaches
-  fewer labels. Other pages read exactly as before.
+- OCR moved the hanging labels of a list ((a), (b), ... or 1., 2., ...) and the page number into the middle of
+  the page, away from their items, or dropped them. Such a
+  page, recognised from its text or from Tesseract's layout, is now read again as a single column, and that
+  reading is kept when more items start with their label or fewer labels stand alone. Other pages read as before.
+- List items in the Word file and HTML are set as in print: the label hangs in a gutter and the item's lines,
+  justified, line up after it (new paragraph role `list_item`). A page's only "17. ..." paragraph stays a verse's
+  translation. A transliteration whose last line OCR set apart is still followed by its translation, and a
+  paragraph with one line twice as long (a hyphenated word joined over the line end) still flows as prose.
 - A run crashed, skipping the remaining books, when a book name outside the console code page (Devanagari, for
   example) was printed while output was redirected (Task Scheduler, `> file`). The console is now UTF-8.
 - Two PDFs that map to the same book folder (`My Book.pdf` and `My_Book.pdf`, or names differing only in case)

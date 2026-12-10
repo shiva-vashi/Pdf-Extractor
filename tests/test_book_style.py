@@ -88,27 +88,27 @@ class FlowTests(unittest.TestCase):
                 self.assertEqual(shown(para), para.text)
 
     def test_a_line_joined_at_a_hyphenated_word_doesnt_stop_prose_flowing(self) -> None:
-        # Vivekacudamani p. 356: "vijñāna-" / "ghanam" was joined, making the first line two printed lines long.
-        item = Para("(5) Homogeneous mass of pure Knowledge (vijñānaghanam) - Knowledge of things varies according to\n"
-                    "the things. This is the Knowledge because of which all\nother knowledges are possible. This is "
-                    "objectless\nKnowledge Absolute.")
+        # "well-" / "known" over a line end is joined into one line two printed lines long (see normalize).
+        item = Para("(5) A paragraph whose first line ends in a hyphenated well-known word, which was joined to the "
+                    "next line here\nso its line is about twice as long as the others. All the\nother lines are "
+                    "full, as in any printed prose that\nruns on, and the last is short.")
         self.assertTrue(flows(item))
 
     def test_a_prose_paragraph_starting_with_a_label_is_a_list_item(self) -> None:
         for label in ("(1)", "12.", "(a)", "b)", "(iv)"):
-            item = Para(f"{label} Of infinite Knowledge (akhandabodham) - That,\nbecause of which, all other "
-                        "knowledges are possible is called\npure Knowledge.")
+            item = Para(f"{label} First point of the list (a term) - The text of the item,\nwhich runs on over "
+                        "several full lines as prose\ndoes, and ends.")
             with self.subTest(label):
                 self.assertEqual(book_style.list_label(item), label)
-                self.assertEqual(book_style.list_item_text(item)[:19], "Of infinite Knowled")
+                self.assertEqual(book_style.list_item_text(item)[:19], "First point of the ")
         listed = Para("(1) absence of right judgement and contrary judgement\n(2) doubt\n(3) want of belief")
-        for para in (listed, Para("209. Nor can the anandamaya kosa be the supreme Self because it has\nattributes "
-                                  "which are ever-changing. It is a modification of prakrti.")):
+        for para in (listed, Para("209. A verse's translation starts with the verse number, which has more\n"
+                                  "digits than a list label and is not a list item.")):
             with self.subTest(para.text[:10]):
                 self.assertEqual(book_style.list_label(para), "")  # short lines, or a verse's number
 
     def test_a_list_item_is_measured_without_its_hanging_indent(self) -> None:
-        text = "Since it has conditionings - It is limited, conditioned, it is not constant. " * 3
+        text = "The first reason - the text of the item runs on for a while. " * 40
         self.assertGreater(book_style.text_height([Para("(a) " + text + "\nend.")], 10, 300),
                            book_style.text_height([Para("And " + text + "\nend.")], 10, 300))
 

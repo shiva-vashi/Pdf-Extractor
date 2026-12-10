@@ -17,7 +17,7 @@ from pdf_extractor.ocr import build_ocr
 
 
 class _Pix:
-    width, height, samples = 2, 1, b"\x00\x00"
+    width, height, samples = 1628, 2530, b"\x00\x00"  # a book page at 300 dpi; the fake image ignores the bytes
 
 
 class _Page:
@@ -43,6 +43,7 @@ class _Api:
     count = 0
     layouts: dict[int, str] = {}
     boxes: list[tuple[int, int, int, int]] = []
+    lines: list[tuple[tuple[int, int, int, int], str]] = []
 
     def __init__(self, path: str, lang: str) -> None:
         self.path, self.lang, self.psm = path, lang, _PSM.AUTO
@@ -62,11 +63,16 @@ class _Api:
     def MeanTextConf(self) -> int:
         return 90 if self.psm == _PSM.AUTO else 80
 
-    def GetIterator(self) -> list[mock.Mock]:
-        return [mock.Mock(**{"BoundingBox.return_value": box}) for box in _Api.boxes]
+    def GetIterator(self) -> dict[int, list[mock.Mock]]:
+        blocks = [mock.Mock(**{"BoundingBox.return_value": box}) for box in _Api.boxes]
+        lines = [mock.Mock(**{"BoundingBox.return_value": box, "GetUTF8Text.return_value": text})
+                 for box, text in _Api.lines]
+        return {_RIL.BLOCK: blocks, _RIL.TEXTLINE: lines}
 
 
 _PSM = types.SimpleNamespace(AUTO=3, SINGLE_COLUMN=4)
+_RIL = types.SimpleNamespace(BLOCK=2, TEXTLINE=4)
+_DRAW = mock.Mock()
 
 
 def fake_modules(pages: int = 40) -> dict[str, types.ModuleType]:
@@ -76,13 +82,16 @@ def fake_modules(pages: int = 40) -> dict[str, types.ModuleType]:
     tesserocr = types.ModuleType("tesserocr")
     tesserocr.PyTessBaseAPI = _Api  # type: ignore[attr-defined]
     tesserocr.PSM = _PSM  # type: ignore[attr-defined]
-    tesserocr.RIL = types.SimpleNamespace(BLOCK=2)  # type: ignore[attr-defined]
-    tesserocr.iterate_level = lambda iterator, level: iterator  # type: ignore[attr-defined]
+    tesserocr.RIL = _RIL  # type: ignore[attr-defined]
+    tesserocr.iterate_level = lambda iterator, level: iterator[level]  # type: ignore[attr-defined]
     pil = types.ModuleType("PIL")
     image = types.ModuleType("PIL.Image")
     image.frombytes = lambda mode, size, data: object()  # type: ignore[attr-defined]
     pil.Image = image  # type: ignore[attr-defined]
-    return {"pymupdf": pymupdf, "tesserocr": tesserocr, "PIL": pil, "PIL.Image": image}
+    draw = types.ModuleType("PIL.ImageDraw")
+    draw.Draw = _DRAW  # type: ignore[attr-defined]
+    pil.ImageDraw = draw  # type: ignore[attr-defined]
+    return {"pymupdf": pymupdf, "tesserocr": tesserocr, "PIL": pil, "PIL.Image": image, "PIL.ImageDraw": draw}
 
 
 class TesseractOcrTests(unittest.TestCase):
@@ -94,11 +103,13 @@ class TesseractOcrTests(unittest.TestCase):
         _Api.count = 0
         _Api.layouts = {}
         _Api.boxes = []
+        _Api.lines = []
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
         _Api.layouts = {}
         _Api.boxes = []
+        _Api.lines = []
 
     def engine(self, workers: int = 1, iast: bool = True, tessdata: Path | None = None) -> tess.TesseractOcr:
         return tess.TesseractOcr("Latin+Devanagari", tessdata or self.tessdata, 300, iast, workers)
@@ -119,13 +130,12 @@ class TesseractOcrTests(unittest.TestCase):
         self.assertTrue(read[1].text.endswith("ş"))
 
     def test_list_labels_moved_off_their_items_are_read_again_as_one_column(self) -> None:
-        # Page 324 of the Vivekacudamani: the automatic layout put (c), (d) and the page number in a column of
-        # their own, in the middle of item (b).
+        # The automatic layout put (c), (d) and the page number in a column of their own, in the middle of item (b).
         _Api.layouts = {
-            _PSM.AUTO: "(a)\n\nSince it has conditionings\n\n(b) Since it is a modification\n\n(c)\n\n(d)\n\n310\n\n"
-                       "Since it manifests\n\nSince it is the assemblage",
-            _PSM.SINGLE_COLUMN: "(a) Since it has conditionings\n(b) Since it is a modification\n"
-                                "(c) Since it manifests\n(d) Since it is the assemblage\n310",
+            _PSM.AUTO: "(a)\n\nThe first reason\n\n(b) The second reason\n\n(c)\n\n(d)\n\n12\n\n"
+                       "The third reason\n\nThe fourth reason",
+            _PSM.SINGLE_COLUMN: "(a) The first reason\n(b) The second reason\n"
+                                "(c) The third reason\n(d) The fourth reason\n12",
         }
         read = self.run_engine(self.engine(), [1])[1]
         self.assertEqual(read.text, _Api.layouts[_PSM.SINGLE_COLUMN])
@@ -136,14 +146,14 @@ class TesseractOcrTests(unittest.TestCase):
         self.assertEqual(self.run_engine(self.engine(), [1])[1].text, _Api.layouts[_PSM.AUTO])
 
     def test_detached_labels_counts_only_lines_that_are_just_a_label(self) -> None:
-        text = "(a)\n (iv) \n3)\n(12)\n(209)\n(a) Since it has\nverse (209)\n(word)"
+        text = "(a)\n (iv) \n3)\n(12)\n(209)\n(a) The first reason\nverse (209)\n(word)"
         self.assertEqual(tess.detached_labels(text), 4)
 
     def test_labels_dropped_from_an_indented_list_are_recovered_from_one_column(self) -> None:
-        # Vivekacudamani p. 338 at 300 dpi: the numbers 1. to 7. vanished and every item block starts 60 pixels in.
+        # At 300 dpi: the numbers 1. and 2. vanished and every item block starts 60 pixels in from the text edge.
         _Api.boxes = [(672, 106, 951, 138), (235, 498, 1451, 775), (235, 978, 1451, 1303), (178, 2295, 686, 2340)]
-        _Api.layouts = {_PSM.AUTO: "Its nature\n\nOf infinite Knowledge - That,\n\nEver effulgent - Illumining",
-                        _PSM.SINGLE_COLUMN: "Its nature\n\n1. Of infinite Knowledge - That,\n\n2. Ever effulgent - Illumining"}
+        _Api.layouts = {_PSM.AUTO: "Two points\n\nThe first point - Its text,\n\nThe second point - Its text",
+                        _PSM.SINGLE_COLUMN: "Two points\n\n1. The first point - Its text,\n\n2. The second point - Its text"}
         self.assertEqual(self.run_engine(self.engine(), [1])[1].text, _Api.layouts[_PSM.SINGLE_COLUMN])
         _Api.boxes = []  # an ordinary page isn't read twice
         self.assertEqual(self.run_engine(self.engine(), [1])[1].text, _Api.layouts[_PSM.AUTO])
@@ -155,14 +165,42 @@ class TesseractOcrTests(unittest.TestCase):
         cases = {
             "ordinary page": (page, False),
             "page number at the foot of a verso": (page + [verso_number], False),
-            "indented item blocks (p. 338)": (page + [(235, 498, 1451, 775)], True),
+            "indented item blocks": (page + [(235, 498, 1451, 775)], True),
             "an indented line or two (a verse)": (page + [(295, 254, 868, 301)], False),
-            "labels in a narrow column (p. 324)": (page + [(179, 963, 225, 997)], True),
+            "labels in a narrow column": (page + [(179, 963, 225, 997)], True),
             "no blocks": ([], False),
         }
         for name, (blocks, expected) in cases.items():
             with self.subTest(name):
                 self.assertEqual(tess.looks_like_hanging_list(blocks, width, height), expected)
+
+    def test_ornament_lines(self) -> None:
+        width, height = 1628, 2530
+        text = ((176, 1000, 1450, 1045), "An ordinary line of the page's text, set full width.")
+        cases = {
+            "a divider read as junk": ([((669, 2304, 959, 2321), "~ — N -")], True),
+            "a divider read as a few letters": ([((784, 1949, 843, 1962), "KGRS")], True),
+            "the running header": ([((672, 106, 951, 138), "Book")], False),
+            "a centred heading": ([((600, 500, 1028, 545), "The Title of a Chapter")], False),
+            "an invocation in Devanagari": ([((760, 500, 868, 545), "॥ ॐ ॥")], False),
+            "a verse range": ([((740, 600, 888, 640), "(117-119)")], False),
+            "a phone number": ([((620, 700, 1008, 740), "Tel.: +91 22 1234")], False),
+            "quotation marks next to a line": ([((780, 1050, 850, 1060), ", ,")], False),
+        }
+        for name, (lines, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(bool(tess.ornament_boxes(lines + [text], width, height)), expected)
+        x0, y0, x1, y1 = tess.ornament_boxes([((669, 2304, 959, 2321), "~")], width, height)[0]
+        self.assertTrue(x0 < 669 and y0 < 2304 and x1 > 959 and y1 > 2321)  # whited out with a margin
+
+    def test_a_page_with_an_ornament_is_read_again_with_it_whited_out(self) -> None:
+        _Api.lines = [((669, 2304, 959, 2321), "~ — N -")]
+        _DRAW.reset_mock()
+        self.assertEqual(self.run_engine(self.engine(), [1])[1].text, "page 2 ṣ")  # the second reading
+        _DRAW.return_value.rectangle.assert_called_once()
+        _Api.lines = []
+        _Api.count = 0
+        self.assertEqual(self.run_engine(self.engine(), [1])[1].text, "page 1 ṣ")  # no ornament: read once
 
     def test_parallel_workers_return_every_page(self) -> None:
         read = self.run_engine(self.engine(workers=4), list(range(1, 21)))

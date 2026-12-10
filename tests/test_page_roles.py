@@ -1,9 +1,9 @@
 import unittest
 
 from pdf_extractor.publishing.book_structure import BODY, ENTRY, HEADING, VERSE, Para
-from pdf_extractor.publishing.page_roles import (COLUMN_HEADS, INVOCATION, PROSE, TRANSLATION, TRANSLITERATION,
-                                                 VERSE_TEXT, continues, entry_columns, folio_side, has_verses_column,
-                                                 place_page, printed_number)
+from pdf_extractor.publishing.page_roles import (COLUMN_HEADS, INVOCATION, LIST_ITEM, PROSE, TRANSLATION,
+                                                 TRANSLITERATION, VERSE_TEXT, continues, entry_columns, folio_side,
+                                                 has_verses_column, place_page, printed_number)
 
 PROSE_1 = ("It is very well-known that Śrī Śaṅkarācārya was a disciple\nof Śrī Govindapāda, who is traditionally "
            "believed to have been\nthe disciple of Śrī Gauḍapāda of the Kārikā fame.")
@@ -32,6 +32,31 @@ class PlacePageTests(unittest.TestCase):
         self.assertEqual([p.role for p in placed], [INVOCATION, "other", VERSE_TEXT, TRANSLITERATION, TRANSLATION,
                                                     PROSE, PROSE])
         self.assertEqual([p.indent for p in placed], [False] * 6 + [True])  # first after the verse block: flush
+
+    def test_a_transliteration_split_before_its_verse_number_still_leads_to_its_translation(self) -> None:
+        paras = [Para("अयं श्लोकः उदाहरणार्थं लिखितः\nद्वितीया पङ्क्तिरपि तथैव ।", VERSE),
+                 Para("ayaṁ ślokaḥ udāharaṇārthaṁ likhitaḥ,\ndvitīyā paṅktirapi tathaiva,"),
+                 Para("antimā paṅktiḥ pṛthak paṭhitā. (4)"),
+                 Para("4. This verse is written as an example, and its second line is the same;\nits last line was "
+                      "read apart from the others.")]
+        self.assertEqual([p.role for p in place_page(paras, False)],
+                         [VERSE_TEXT, TRANSLITERATION, TRANSLITERATION, TRANSLATION])
+
+    def test_labelled_prose_paragraphs_are_list_items_and_the_text_after_them_is_indented(self) -> None:
+        item = "The first reason (a term) - The text of the item runs on,\nover a second full line of prose."
+        paras = [Para(f"(a) {item}"), Para(f"(b) {item}"), Para(PROSE_2)]
+        placed = place_page(paras, False)
+        self.assertEqual([p.role for p in placed], [LIST_ITEM, LIST_ITEM, PROSE])
+        self.assertEqual([p.indent for p in placed], [False, False, True])
+        self.assertEqual([p.role for p in place_page([Para(f"1. {item}"), Para(f"2. {item}")], False)],
+                         [LIST_ITEM, LIST_ITEM])
+
+    def test_a_pages_only_numbered_paragraph_is_a_translation_whose_verse_is_elsewhere(self) -> None:
+        translation = Para("12. The translation of a verse printed on the page before, which starts\nwith the "
+                           "verse's number like a numbered list item would.")
+        self.assertEqual([p.role for p in place_page([translation, Para(PROSE_2)], False)], [PROSE, PROSE])
+        self.assertEqual(place_page([Para("(c) The third reason, the only item of its list on this page,\ncarried "
+                                          "over from the page before.")], False)[0].role, LIST_ITEM)
 
     def test_a_page_that_continues_the_one_before_starts_flush(self) -> None:
         lower = Para("which is to tread the path of discriminative analysis. This example, famous in\nliterature "

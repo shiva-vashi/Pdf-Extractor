@@ -89,11 +89,11 @@ class WriteHtmlTests(unittest.TestCase):
                       html)
 
     def test_list_items_hang_their_label_and_justify_their_text(self) -> None:
-        html, _ = self.build("--- page 1 ---\nWhat is Its nature?\n\n(1) Of infinite Knowledge (akhandabodham) - That,\n"
-                             "because of which, all other knowledges are possible is called\npure Knowledge.\n",
+        html, _ = self.build("--- page 1 ---\nThe points are these:\n\n(1) First point of the list (a term) - The text,\n"
+                             "which runs on over several full lines as prose does,\nand ends.\n",
                              {1: BOOK})
         self.assertRegex(html, r'<p class="list_item" style="[^"]*text-align: justify"><span class="label">\(1\)</span>'
-                               r'Of infinite Knowledge \(akhandabodham\) - That, because of which')
+                               r'First point of the list \(a term\) - The text, which runs on')
         self.assertIn(f"padding-left: {book_style.LIST_HANG_EM}em", html)
 
     def test_a_locked_file_asks_to_close_it(self) -> None:

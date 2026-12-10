@@ -23,6 +23,7 @@ from pdf_extractor.publishing.book_style import (BOLD, DEVANAGARI_FONT, FONT, IT
                          SCALE, PagePlan, alignment, line_spacing, list_item_text, list_label, own_size,
                          paragraph_gap, plan_book, shown)
 from pdf_extractor.core.exceptions import PdfError
+from pdf_extractor.publishing.page_roles import LIST_ITEM, place_page
 
 if TYPE_CHECKING:
     from docx.oxml.text.font import CT_RPr
@@ -164,16 +165,18 @@ class _Builder:
 
         self._page_setup(page.size, page.header, page.footer)
         aligned = {"center": WD_ALIGN_PARAGRAPH.CENTER, "justify": WD_ALIGN_PARAGRAPH.JUSTIFY}
+        # The roles only tell list items apart here: the Word file sets no first-line indents or italics.
+        items = {id(item.para) for item in place_page(page.paras, False) if item.role == LIST_ITEM}
         for para in page.paras:
             style = {HEADING: "Heading 1", SUBHEADING: "Heading 2"}.get(para.kind)
             paragraph = self.document.add_paragraph(style=style)
             own = own_size(para, page.font)
+            listed = id(para) in items
             if para.text:
                 # python-docx turns each \n into a line break, so verses and lists keep their lines
                 text = shown(para)
-                label = list_label(para)
-                if label:  # a list item: label, tab, then the text, which the hanging indent lines up
-                    text = f"{label}\t{list_item_text(para)}"
+                if listed:  # a list item: label, tab, then the text, which the hanging indent lines up
+                    text = f"{list_label(para)}\t{list_item_text(para)}"
                 run = paragraph.add_run(f"{text}\t{para.page_ref}" if para.page_ref else text)
                 if own != self.font:
                     _set_size(run.font, run._r.get_or_add_rPr(), own)
@@ -189,7 +192,7 @@ class _Builder:
             fmt.space_after = Pt(paragraph_gap(para, page.font) * page.stretch)
             fmt.keep_with_next = False  # headings: the page break is the book's, not Word's
             fmt.alignment = aligned.get(alignment(para))
-            if list_label(para):
+            if listed:
                 hang = Pt(own * LIST_HANG_EM)
                 fmt.left_indent, fmt.first_line_indent = hang, -hang
                 fmt.tab_stops.add_tab_stop(hang)

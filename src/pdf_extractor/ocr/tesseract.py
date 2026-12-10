@@ -30,17 +30,28 @@ IAST_FIXES = str.maketrans({
 # A list label alone on its line: (a), (iv), (3), a), 3).
 _LABEL_LINE = re.compile(r"^\(?(?:[a-z]|[ivx]{1,4}|\d{1,2})\)$")
 # A line that starts with a list label: "(a) Since ...", "3. Neither ...".
-_LABEL_START = re.compile(r"^\(?(?:\d{1,2}|[a-z]|[ivx]{1,4})[.)]\s+\S")
+_LABEL_START = re.compile(r"^\(?(?:\d{1,2}|[a-z]|[ivx]{1,4})[.)](?:\s+\S|[A-Z])")
 # One detached label can be the book's own layout; two or more on a page is the column mix-up.
 _LABELS_FOR_SINGLE_COLUMN = 2
-# Signs in Tesseract's layout of a list with hanging labels, as shares of the page's width and height (measured at
-# 300 dpi on a 6 x 9 inch book: a text line is 45 pixels high, the indent 60 pixels):
+# Signs in Tesseract's layout of a list with hanging labels, as shares of the page's width and height (on a book
+# page scanned at 300 dpi a text line is about 45 pixels high and a hanging indent about 60 pixels):
 INDENT = 0.025  # a text block this much right of the page's left text edge: items whose labels were dropped
 BLOCK_LINES = 0.05  # ... at least about three lines high
 BLOCK_WIDTH = 0.4  # ... and a column wide
 LABEL_WIDTH = 0.05  # a block this narrow at the left text edge: labels set apart in a column of their own
 LABEL_EDGE = 0.02
 FOOT = 0.9  # below this share of the height, a narrow block at the left is a verso page number, not a label
+# A printed ornament (a divider such as --❖-- between sections) is read as a short line of junk ("~", "KGRS",
+# "~ — N -"), and can garble the verse next to it. It is a line centred within ORNAMENT_CENTRE of the width, narrower
+# than ORNAMENT_WIDTH, below the running header (ORNAMENT_TOP of the height), with no Devanagari, no digits and at
+# most ORNAMENT_LETTERS letters. It is whited out, with a margin of ORNAMENT_MARGIN (width, height), and the page
+# read again; one whose margin would touch another line is text, such as quotation marks, and is left alone.
+ORNAMENT_CENTRE = 0.06
+ORNAMENT_WIDTH = 0.25
+ORNAMENT_TOP = 0.08
+ORNAMENT_LETTERS = 4
+ORNAMENT_MARGIN = (0.012, 0.006)
+_DEVANAGARI = re.compile("[\u0900-\u097f]")
 
 Box = tuple[int, int, int, int]
 
@@ -57,7 +68,8 @@ def _open_session(pdf_path: Path, languages: str, tessdata: str, dpi: int, iast_
     import tesserocr
 
     _session.update(doc=pymupdf.open(pdf_path), api=tesserocr.PyTessBaseAPI(path=tessdata, lang=languages),
-                    dpi=dpi, iast_fixes=iast_fixes, gray=pymupdf.csGRAY, psm=tesserocr.PSM, blocks=_blocks)
+                    dpi=dpi, iast_fixes=iast_fixes, gray=pymupdf.csGRAY, psm=tesserocr.PSM, blocks=_blocks,
+                    lines=_lines)
 
 
 def _blocks(api: Any) -> list[Box]:
@@ -67,6 +79,16 @@ def _blocks(api: Any) -> list[Box]:
     level = tesserocr.RIL.BLOCK
     boxes = (item.BoundingBox(level) for item in tesserocr.iterate_level(api.GetIterator(), level))
     return [box for box in boxes if box]
+
+
+def _lines(api: Any) -> list[tuple[Box, str]]:
+    """The text lines of the page just read: their box in pixels and their text."""
+    import tesserocr
+
+    level = tesserocr.RIL.TEXTLINE
+    found = ((item.BoundingBox(level), item.GetUTF8Text(level) or "")
+             for item in tesserocr.iterate_level(api.GetIterator(), level))
+    return [(box, text.strip()) for box, text in found if box]
 
 
 def _close_session() -> None:
@@ -100,6 +122,21 @@ def looks_like_hanging_list(blocks: list[Box], width: int, height: int) -> bool:
     return False
 
 
+def ornament_boxes(lines: list[tuple[Box, str]], width: int, height: int) -> list[Box]:
+    """The boxes to white out, margin included, of the lines that are a printed ornament read as text."""
+    margin_x, margin_y = int(ORNAMENT_MARGIN[0] * width), int(ORNAMENT_MARGIN[1] * height)
+    candidates: list[Box] = []
+    others: list[Box] = []
+    for (x0, y0, x1, y1), text in lines:
+        ornament = (abs((x0 + x1) / 2 - width / 2) < ORNAMENT_CENTRE * width and x1 - x0 < ORNAMENT_WIDTH * width
+                    and y0 > ORNAMENT_TOP * height and not _DEVANAGARI.search(text)
+                    and not any(ch.isdigit() for ch in text) and sum(ch.isalpha() for ch in text) <= ORNAMENT_LETTERS)
+        (candidates if ornament else others).append((x0, y0, x1, y1))
+    grown = [(x0 - margin_x, y0 - margin_y, x1 + margin_x, y1 + margin_y) for x0, y0, x1, y1 in candidates]
+    return [box for box in grown
+            if not any(box[1] < oy1 and oy0 < box[3] and box[0] < ox1 and ox0 < box[2] for ox0, oy0, ox1, oy1 in others)]
+
+
 def _read(api: Any, image: Any, psm: int) -> tuple[str, float]:
     api.SetPageSegMode(psm)
     api.SetImage(image)
@@ -114,6 +151,14 @@ def _ocr_page(page_no: int) -> tuple[int, OcrPage]:
     api, psm = _session["api"], _session["psm"]
     image = Image.frombytes("L", (pix.width, pix.height), pix.samples)
     text, confidence = _read(api, image, psm.AUTO)
+    ornaments = ornament_boxes(_session["lines"](api), pix.width, pix.height)
+    if ornaments:
+        from PIL import ImageDraw
+
+        draw = ImageDraw.Draw(image)
+        for box in ornaments:
+            draw.rectangle(box, fill=255)
+        text, confidence = _read(api, image, psm.AUTO)
     # Automatic layout analysis can take the hanging labels of a list ((a), (b), 1., 2., ...) for a column of their
     # own: it moves them, and the page number, away from their items, or drops them. Reading the page again as one
     # column keeps them in place. That reading is used only when it has more items starting with their label or

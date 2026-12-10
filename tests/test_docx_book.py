@@ -92,13 +92,13 @@ class WriteDocxTests(unittest.TestCase):
         self.assertIsNone(paragraphs["2. The Fit Student\t9"]._p.find(f"{W}hyperlink"))  # page 10 doesn't exist
 
     def test_list_items_hang_their_label(self) -> None:
-        result = self.build("--- page 1 ---\n(a) Since it has conditionings (sopadhikatvat) - It is limited,\n"
-                            "conditioned, it is not constant. At certain moments\nthis experience is available.\n",
+        result = self.build("--- page 1 ---\n(a) The first reason (a term) - The text of the item,\n"
+                            "which runs on over several full lines\nas prose does, and ends.\n",
                             {1: BOOK})
         item = docx.Document(str(result.path)).paragraphs[0]
         fmt = item.paragraph_format
-        self.assertEqual(item.text, "(a)\tSince it has conditionings (sopadhikatvat) - It is limited, conditioned, it "
-                                    "is not constant. At certain moments this experience is available.")
+        self.assertEqual(item.text, "(a)\tThe first reason (a term) - The text of the item, which runs on over several "
+                                    "full lines as prose does, and ends.")
         self.assertEqual((fmt.left_indent, fmt.first_line_indent), (fmt.tab_stops[0].position, -fmt.left_indent))
         self.assertGreater(fmt.left_indent, 0)
 
