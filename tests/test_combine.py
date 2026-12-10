@@ -11,14 +11,14 @@ class CombineTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.book = Path(self._tmp.name) / "gita"
-        self.book.mkdir()
+        (self.book / "pages").mkdir(parents=True)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
     def page(self, number: int, text: str | None) -> None:
         winner = None if text is None else {"id": "pymupdf", "text": text, "score": 0.9}
-        (self.book / f"page-{number:04d}.json").write_text(
+        (self.book / "pages" / f"page-{number:04d}.json").write_text(
             json.dumps({"page": number, "winner": winner}, ensure_ascii=False), encoding="utf-8")
 
     def manifest(self, pages: int) -> None:
@@ -59,9 +59,9 @@ class CombineTests(unittest.TestCase):
 
     def test_broken_page_files_are_marked_unreadable(self) -> None:
         self.page(1, "a")
-        (self.book / "page-0002.json").write_text("{not json", encoding="utf-8")
-        (self.book / "page-0003.json").write_text("[]", encoding="utf-8")
-        (self.book / "page-0004.json").write_text('{"winner": {"text": 5}}', encoding="utf-8")
+        (self.book / "pages" / "page-0002.json").write_text("{not json", encoding="utf-8")
+        (self.book / "pages" / "page-0003.json").write_text("[]", encoding="utf-8")
+        (self.book / "pages" / "page-0004.json").write_text('{"winner": {"text": 5}}', encoding="utf-8")
         result = combine_book(self.book)
         self.assertEqual(result.unreadable_pages, [2, 3, 4])
         self.assertIn("--- page 2 (unreadable) ---", self.combined())
@@ -73,7 +73,7 @@ class CombineTests(unittest.TestCase):
 
     def test_other_files_are_ignored(self) -> None:
         self.page(1, "a")
-        (self.book / "page-0002.json.tmp").write_text("x", encoding="utf-8")
+        (self.book / "pages" / "page-0002.json.tmp").write_text("x", encoding="utf-8")
         (self.book / "notes.json").write_text("{}", encoding="utf-8")
         self.assertEqual(list(page_files(self.book)), [1])
 
@@ -89,6 +89,9 @@ class CombineTests(unittest.TestCase):
             combine_book(self.book)
         with self.assertRaisesRegex(PdfError, "doesn't exist"):
             combine_book(self.book / "nope")
+        (self.book / "pages").rmdir()
+        (self.book / "page-0001.json").write_text('{"winner": {"text": "old layout"}}', encoding="utf-8")
+        self.assertEqual(page_files(self.book), {})  # only pages/ is read
 
 
 if __name__ == "__main__":

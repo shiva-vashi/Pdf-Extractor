@@ -25,6 +25,9 @@
   "combine": {
     "enabled": false
   },
+  "docx": {
+    "enabled": false
+  },
   "llm": {
     "enabled": false,
     "provider": "ollama",

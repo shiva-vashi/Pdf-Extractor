@@ -2,7 +2,7 @@
 
     <output_dir>/<book_id>/combined.txt
 
-Each page's winning text follows a marker line, so any passage can be traced back to its page file:
+Each page's winning text (from pages/page-NNNN.json) follows a marker line, so any passage can be traced back to its page file:
 
     --- page 1 ---
     <text>
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from core.exceptions import PdfError
-from output import MANIFEST_FILE
+from output import MANIFEST_FILE, PAGES_DIR
 from utilities.files import read_json, write_text
 
 COMBINED_FILE = "combined.txt"
@@ -39,9 +39,12 @@ class Combined:
 
 
 def page_files(folder: Path) -> dict[int, Path]:
-    """The page files in a book folder, by page number."""
-    found = {}
-    for path in folder.iterdir():
+    """The page files of a book folder (in its pages/ folder), by page number."""
+    found: dict[int, Path] = {}
+    pages = folder / PAGES_DIR
+    if not pages.is_dir():
+        return found
+    for path in pages.iterdir():
         match = _PAGE_FILE.match(path.name)
         if match and path.is_file():
             found[int(match.group(1))] = path
@@ -83,7 +86,7 @@ def combine_book(folder: Path) -> Combined:
         raise PdfError(f"no extracted pages for this book: {folder} doesn't exist")
     files = page_files(folder)
     if not files:
-        raise PdfError(f"no page files in {folder}")
+        raise PdfError(f"no page files in {folder / PAGES_DIR}")
     result = Combined(path=folder / COMBINED_FILE, pages=_page_count(folder, files))
     parts: list[str] = []
     for page_no in range(1, result.pages + 1):

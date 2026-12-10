@@ -1,6 +1,6 @@
 """Where the results go: one JSON file per page, and a manifest per book.
 
-    <output_dir>/<book_id>/page-0001.json
+    <output_dir>/<book_id>/pages/page-0001.json
     <output_dir>/<book_id>/manifest.json
 
 The format is documented in docs/reference/output-format.md.
@@ -15,6 +15,7 @@ from core.types import PageResult
 from utilities.files import write_json
 
 MANIFEST_FILE = "manifest.json"
+PAGES_DIR = "pages"  # the page files get their own folder, so the book folder holds only the whole-book files
 
 
 def book_dir(output_dir: Path, book_id: str) -> Path:
@@ -22,7 +23,7 @@ def book_dir(output_dir: Path, book_id: str) -> Path:
 
 
 def page_path(output_dir: Path, book_id: str, page: int) -> Path:
-    return book_dir(output_dir, book_id) / f"page-{page:04d}.json"
+    return book_dir(output_dir, book_id) / PAGES_DIR / f"page-{page:04d}.json"
 
 
 def write_page(output_dir: Path, result: PageResult) -> Path:

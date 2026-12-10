@@ -5,6 +5,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Changed
+- Page files are written to a `pages` folder inside each book folder (`<book_id>/pages/page-0001.json`), so
+  the book folder holds only `manifest.json`, `combined.txt` and the `.docx`. Move the page files of books
+  extracted before this into `pages/` to use `--combine-only` or `--docx-only` on them.
 - Pages left without any text are reported once per book as `book.no_text` (was `book.no_text_layer`), and
   per page at debug level as `page.no_text`. The console summary line now reads "N from the text layer, N by OCR,
   N without text".
@@ -36,6 +39,12 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
+- Optional Word file: `<book_id>/<book_id>.docx`, `combined.txt` as editable text with one Word page per book
+  page at the PDF's page size, so page numbers match the PDF. Palatino Linotype for English and IAST, Nirmala UI
+  for Devanagari; one font size per book, with the rare overfull page set smaller so no page spills onto the next.
+  Turned on by `docx.enabled` (off by default; turns the combined text on too) or `--docx`, off for one run with
+  `--no-docx`; `--docx-only` rebuilds it from the existing `combined.txt`, keeping edits made to it. New
+  dependency `python-docx` (MIT), installed in `.venv`. Log events `docx.done`, `docx.fail`.
 - Optional combined text: `<book_id>/combined.txt`, the whole book with a `--- page N ---` marker before each
   page's text (`(no text)`, `(missing)` or `(unreadable)` where there is none). Turned on by `combine.enabled`
   (off by default) or `--combine`, off for one run with `--no-combine`. `--combine-only` rebuilds it from existing

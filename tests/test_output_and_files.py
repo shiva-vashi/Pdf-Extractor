@@ -55,7 +55,7 @@ class OutputTests(unittest.TestCase):
                           LlmChoice("ollama", "m", "pdfplumber"), ("extractors_disagree",))
 
     def test_page_file_name_is_zero_padded(self) -> None:
-        self.assertEqual(page_path(self.root, "book", 7), self.root / "book" / "page-0007.json")
+        self.assertEqual(page_path(self.root, "book", 7), self.root / "book" / "pages" / "page-0007.json")
         self.assertEqual(book_dir(self.root, "book"), self.root / "book")
 
     def test_write_page_writes_the_documented_fields(self) -> None:

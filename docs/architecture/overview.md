@@ -12,6 +12,7 @@ ocr/               tesseract.py (tesserocr, parallel page ranges), __init__.py (
 llm/               ollama.py (HTTP, stdlib only), __init__.py (factory, fallback)
 output.py          page and manifest paths and writes
 combine.py         combined.txt rebuilt from a book's page files
+docx_book.py       .docx from combined.txt: one Word page per book page, font size fitted per book
 core/              events.py (LogContext, ECS JSON), types.py, protocols.py, exceptions.py
 utilities/files.py safe names, JSON read, atomic JSON write
 ```
@@ -25,11 +26,14 @@ utilities/files.py safe names, JSON read, atomic JSON write
    read by `workers` processes in parallel.
 3. For each page: normalize, score, check the text layer, check for a conflict and optionally ask the LLM.
 4. Pages that need no OCR are written. The pages without a text layer are then OCR'd across `workers`
-   processes (each loads the models once), and each `page-NNNN.json` is written as soon as its page is read, with
+   processes (each loads the models once), and each `pages/page-NNNN.json` is written as soon as its page is read, with
    progress logged. OCR text that clears `min_text_chars` becomes the page's winner (`method: ocr`).
 5. The manifest is written, and the book summary is logged and printed.
 6. When `combine.enabled` (or `--combine`) is on, `combined.txt` is rebuilt from the page files on disk, not
    from memory, so `--combine-only` produces the same file without extracting again.
+7. When `docx.enabled` (or `--docx`) is on, `combined.txt` is split back into pages and written into
+   `<book_id>.docx`, one Word page per book page at the PDF's page sizes. `--docx-only` does this alone from the
+   existing `combined.txt`, so edits made to it carry over.
 
 ## Seams
 

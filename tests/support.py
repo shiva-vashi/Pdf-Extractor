@@ -87,6 +87,7 @@ def settings_for(root: Path, **overrides: Any) -> Settings:
         "scoring": {"weights": dict(WEIGHTS), "conflict_threshold": 0.95},
         "ocr": {"enabled": False, "languages": "eng", "tessdata_dir": None, "dpi": 300, "iast_fixes": True},
         "combine": {"enabled": False},
+        "docx": {"enabled": False},
         "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                 "model": "test-model", "timeout_seconds": 5, "only_on_conflict": True},
     }

@@ -87,6 +87,14 @@ class SettingsLoadTests(unittest.TestCase):
             with self.assertRaisesRegex(ConfigError, message):
                 Settings.load(root=self.root)
 
+    def test_docx_is_off_by_default_and_validated(self) -> None:
+        self.write("config.json", base_config())
+        self.assertFalse(Settings.load(root=self.root).docx.enabled)
+        for bad, message in (({"enabled": 1}, "docx.enabled"), ([], "docx must be an object")):
+            self.write("config.local.json", {"docx": bad})
+            with self.assertRaisesRegex(ConfigError, message):
+                Settings.load(root=self.root)
+
     def test_ocr_settings_load_and_validate(self) -> None:
         self.write("config.json", base_config())
         self.write("config.local.json", {"ocr": {"tessdata_dir": "tess"}})

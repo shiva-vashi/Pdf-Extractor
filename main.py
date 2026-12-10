@@ -9,6 +9,8 @@ Usage:
     python main.py book.pdf --no-llm            # disable it, even when config.json enables it
     python main.py book.pdf --combine            # also write <book>/combined.txt at the end of the book
     python main.py --combine-only                # only rebuild combined.txt from existing page files (no OCR)
+    python main.py book.pdf --docx               # also write <book>/<book>.docx, editable, from combined.txt
+    python main.py --docx-only                   # only rebuild the .docx from the existing combined.txt
     python main.py --help
 
 Exit code: 0 every page of every book was written, 1 something failed (a book or a page), 2 bad usage or config.
@@ -19,10 +21,12 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
-from combine import combine_book
+from combine import COMBINED_FILE, combine_book
+from docx_book import pdf_page_sizes, write_docx
 from config import Settings
 from core.events import LogContext, configure_logging, new_run_id, shutdown_logging
 from core.exceptions import ConfigError, PdfError
@@ -51,6 +55,12 @@ def build_parser() -> argparse.ArgumentParser:
     combine.add_argument("--no-combine", action="store_true", help="Don't write combined.txt for this run")
     combine.add_argument("--combine-only", action="store_true",
                          help="Only rebuild combined.txt from the page files already written; extract nothing")
+    docx = parser.add_mutually_exclusive_group()
+    docx.add_argument("--docx", action="store_true",
+                      help="Write <book>.docx (the combined text, page per page, editable) for this run")
+    docx.add_argument("--no-docx", action="store_true", help="Don't write the .docx for this run")
+    docx.add_argument("--docx-only", action="store_true",
+                      help="Only rebuild the .docx from the book's combined.txt (made first if missing); extract nothing")
     parser.add_argument("-v", "--verbose", action="store_true", help="Debug messages on the console")
     parser.add_argument("-q", "--quiet", action="store_true", help="Console shows only warnings and errors")
     return parser
@@ -110,6 +120,8 @@ def apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         changes["llm"] = dataclasses.replace(settings.llm, enabled=bool(args.llm))
     if args.combine or args.no_combine:
         changes["combine"] = dataclasses.replace(settings.combine, enabled=bool(args.combine))
+    if args.docx or args.no_docx:
+        changes["docx"] = dataclasses.replace(settings.docx, enabled=bool(args.docx))
     return dataclasses.replace(settings, **changes) if changes else settings
 
 
@@ -157,8 +169,8 @@ def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
                   book_ids=clashes)
         return USAGE
 
-    if args.combine_only:
-        return combine_only(pdfs, args, settings, ctx)
+    if args.combine_only or args.docx_only:
+        return rebuild_only(pdfs, args, settings, ctx)
 
     ctx.info("run.start", f"{len(pdfs)} PDF(s) to extract", output_dir=str(settings.output_dir),
              extractors=list(settings.extractors), llm_enabled=settings.llm.enabled)
@@ -183,7 +195,12 @@ def run(args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
         _report(summary)
         if not summary.ok:
             exit_code = FAILED
-        if settings.combine.enabled and not combine(summary.output_dir / summary.book_id, summary.book_id, ctx):
+        folder = summary.output_dir / summary.book_id
+        # The Word file is built from combined.txt, so turning it on writes the combined text too.
+        combined = settings.combine.enabled or settings.docx.enabled
+        if combined and not combine(folder, summary.book_id, ctx):
+            exit_code = FAILED
+        elif settings.docx.enabled and not make_docx(pdf, folder, summary.book_id, ctx):
             exit_code = FAILED
     return exit_code
 
@@ -209,14 +226,42 @@ def combine(folder: Path, book_id: str, ctx: LogContext) -> bool:
     return True
 
 
-def combine_only(pdfs: list[Path], args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
-    """Rebuild combined.txt for each book from the page files of an earlier run, without extracting anything."""
-    ctx.info("run.start", f"{len(pdfs)} book(s) to combine from existing page files",
+def make_docx(pdf: Path, folder: Path, book_id: str, ctx: LogContext) -> bool:
+    """Write the book's .docx from its combined.txt and report it. False (logged) when it couldn't be written."""
+    bctx = ctx.child(book_id=book_id)
+    started = time.perf_counter()
+    try:
+        result = write_docx(folder, book_id, pdf_page_sizes(pdf))
+    except PdfError as exc:
+        bctx.error("docx.fail", str(exc), error=str(exc))
+        return False
+    size_mb = result.path.stat().st_size / 2**20
+    bctx.info("docx.done", f"Word file of {result.pages} pages written", "success",
+              duration_ms=(time.perf_counter() - started) * 1000, output=str(result.path), pages=result.pages,
+              text_pages=result.text_pages, size_mb=round(size_mb, 1),
+              font_size=result.font_size, smaller_text_pages=page_ranges_text(result.shrunk_pages))
+    smaller = f", {len(result.shrunk_pages)} set smaller to fit" if result.shrunk_pages else ""
+    print(f"{book_id}: Word file, {result.pages} pages, {result.text_pages} with text, {result.font_size:g} pt"
+          f"{smaller} -> {result.path}")
+    return True
+
+
+def rebuild_only(pdfs: list[Path], args: argparse.Namespace, settings: Settings, ctx: LogContext) -> int:
+    """Rebuild combined.txt and/or the .docx for each book from the page files of an earlier run, without
+    extracting anything."""
+    what = " and ".join(name for name, on in (("combined text", args.combine_only), ("Word file", args.docx_only))
+                        if on)
+    ctx.info("run.start", f"{len(pdfs)} book(s): rebuilding the {what} from existing page files",
              output_dir=str(settings.output_dir))
     exit_code = OK
     for pdf in pdfs:
         book_id = args.book_id if args.book_id else book_id_for(pdf)
-        if not combine(settings.output_dir / book_id, book_id, ctx):
+        folder = settings.output_dir / book_id
+        # --docx-only keeps an existing combined.txt, so edits made to it carry into the Word file
+        needs_combined = args.combine_only or not (folder / COMBINED_FILE).is_file()
+        if needs_combined and not combine(folder, book_id, ctx):
+            exit_code = FAILED
+        elif args.docx_only and not make_docx(pdf, folder, book_id, ctx):
             exit_code = FAILED
     return exit_code
 

@@ -8,6 +8,7 @@ from unittest import mock
 import config
 import main as cli
 from core.exceptions import LlmError, PdfError
+from docx_book import DocxResult
 from support import FakeChooser, FakeExtractor, long_text
 
 CLEAN = long_text()
@@ -30,6 +31,7 @@ class CliTests(unittest.TestCase):
                         "conflict_threshold": 0.95},
             "ocr": {"enabled": False, "languages": "eng", "tessdata_dir": None, "dpi": 300, "iast_fixes": True},
             "combine": {"enabled": False},
+            "docx": {"enabled": False},
             "llm": {"enabled": False, "provider": "ollama", "host": "http://localhost:11434",
                     "model": "m", "timeout_seconds": 5, "only_on_conflict": True},
         }), encoding="utf-8")
@@ -55,7 +57,7 @@ class CliTests(unittest.TestCase):
     def test_single_pdf_writes_pages_and_exits_zero(self) -> None:
         code = self.run_cli(str(self.books / "one.pdf"))
         self.assertEqual(code, cli.OK)
-        self.assertTrue((self.root / "out" / "one" / "page-0001.json").exists())
+        self.assertTrue((self.root / "out" / "one" / "pages" / "page-0001.json").exists())
         self.assertTrue((self.root / "out" / "one" / "manifest.json").exists())
         self.assertTrue((self.root / "logs" / "automation.log").exists())
         self.assertTrue((self.root / "logs" / "events.jsonl").exists())
@@ -70,7 +72,7 @@ class CliTests(unittest.TestCase):
     def test_book_id_flag_renames_the_book_folder(self) -> None:
         code = self.run_cli(str(self.books / "one.pdf"), "--book-id", "gita")
         self.assertEqual(code, cli.OK)
-        self.assertTrue((self.root / "out" / "gita" / "page-0001.json").exists())
+        self.assertTrue((self.root / "out" / "gita" / "pages" / "page-0001.json").exists())
 
     def test_book_id_with_several_pdfs_is_a_usage_error(self) -> None:
         self.assertEqual(self.run_cli(str(self.books), "--book-id", "x"), cli.USAGE)
@@ -119,7 +121,7 @@ class CliTests(unittest.TestCase):
 
     def test_combine_only_rebuilds_from_page_files_without_extracting(self) -> None:
         self.run_cli(str(self.books / "one.pdf"))
-        page = self.root / "out" / "one" / "page-0001.json"
+        page = self.root / "out" / "one" / "pages" / "page-0001.json"
         data = json.loads(page.read_text("utf-8"))
         data["winner"]["text"] = "edited by hand"
         page.write_text(json.dumps(data), encoding="utf-8")
@@ -144,6 +146,66 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--combine-only"), cli.OK)
         self.assertIn("combine.gaps", self.events())
         self.assertIn("--- page 3 (missing) ---", self.combined().read_text("utf-8"))
+
+    def fake_docx(self, folder: Path, book_id: str, sizes: dict) -> DocxResult:  # type: ignore[type-arg]
+        path = folder / f"{book_id}.docx"
+        path.write_bytes(b"docx")
+        self.docx_calls.append((book_id, (folder / "combined.txt").read_text("utf-8")))
+        return DocxResult(path=path, pages=1, text_pages=1, font_size=10.0, shrunk_pages=[1])
+
+    def run_docx(self, *args: str, extractors: list | None = None) -> int:  # type: ignore[type-arg]
+        self.docx_calls: list[tuple[str, str]] = []
+        with mock.patch.object(cli, "write_docx", side_effect=self.fake_docx), \
+                mock.patch.object(cli, "pdf_page_sizes", return_value={}):
+            return self.run_cli(*args, extractors=extractors)
+
+    def test_word_file_is_off_by_default(self) -> None:
+        self.assertEqual(self.run_docx(str(self.books / "one.pdf")), cli.OK)
+        self.assertEqual(self.docx_calls, [])
+
+    def test_docx_flag_writes_the_combined_text_then_the_word_file(self) -> None:
+        self.assertEqual(self.run_docx(str(self.books / "one.pdf"), "--docx"), cli.OK)
+        self.assertEqual(self.docx_calls, [("one", f"--- page 1 ---\n{CLEAN.strip()}\n")])
+        self.assertIn("docx.done", self.events())
+
+    def test_docx_from_config_and_no_docx_flag(self) -> None:
+        data = json.loads(self.config.read_text("utf-8"))
+        data["docx"] = {"enabled": True}
+        self.config.write_text(json.dumps(data), encoding="utf-8")
+        self.run_docx(str(self.books / "one.pdf"), "--no-docx")
+        self.assertEqual(self.docx_calls, [])
+        self.run_docx(str(self.books / "one.pdf"))
+        self.assertEqual(len(self.docx_calls), 1)
+
+    def test_docx_only_keeps_an_edited_combined_text(self) -> None:
+        self.run_cli(str(self.books / "one.pdf"), "--book-id", "gita", "--combine")
+        self.combined("gita").write_text("--- page 1 ---\nedited\n", encoding="utf-8")
+        extractor = FakeExtractor("pymupdf", [CLEAN])
+        code = self.run_docx(str(self.books / "one.pdf"), "--docx-only", "--book-id", "gita", extractors=[extractor])
+        self.assertEqual(code, cli.OK)
+        self.assertEqual((extractor.calls, self.docx_calls), (0, [("gita", "--- page 1 ---\nedited\n")]))
+
+    def test_docx_only_makes_the_combined_text_when_missing(self) -> None:
+        self.run_cli(str(self.books / "one.pdf"))
+        self.assertEqual(self.run_docx(str(self.books / "one.pdf"), "--docx-only"), cli.OK)
+        self.assertTrue(self.combined().exists())
+        self.assertEqual(len(self.docx_calls), 1)
+
+    def test_no_word_file_when_the_combined_text_fails(self) -> None:
+        self.assertEqual(self.run_docx(str(self.books / "one.pdf"), "--docx-only"), cli.FAILED)
+        self.assertEqual(self.docx_calls, [])
+
+    def test_combine_only_and_docx_only_together(self) -> None:
+        self.run_cli(str(self.books / "one.pdf"))
+        self.assertEqual(self.run_docx(str(self.books / "one.pdf"), "--combine-only", "--docx-only"), cli.OK)
+        self.assertTrue(self.combined().exists())
+        self.assertEqual(len(self.docx_calls), 1)
+
+    def test_word_file_failure_fails_the_run(self) -> None:
+        with mock.patch.object(cli, "write_docx", side_effect=PdfError("couldn't write the Word file")), \
+                mock.patch.object(cli, "pdf_page_sizes", return_value={}):
+            self.assertEqual(self.run_cli(str(self.books / "one.pdf"), "--docx"), cli.FAILED)
+        self.assertIn("docx.fail", self.events())
 
     def test_combine_flags_are_mutually_exclusive(self) -> None:
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
@@ -173,7 +235,7 @@ class CliTests(unittest.TestCase):
             code = self.run_cli(str(self.books / "one.pdf"), "--llm", extractors=extractors)
         self.assertEqual(code, cli.OK)
         self.assertEqual(len(chooser.asked_with), 1)
-        page = json.loads((self.root / "out" / "one" / "page-0001.json").read_text("utf-8"))
+        page = json.loads((self.root / "out" / "one" / "pages" / "page-0001.json").read_text("utf-8"))
         self.assertEqual(page["method"], "llm")
 
     def test_llm_failure_still_completes_the_run(self) -> None:
@@ -189,8 +251,8 @@ class CliTests(unittest.TestCase):
     def test_no_path_uses_input_dir_from_config_local(self) -> None:
         (self.root / "config.local.json").write_text(json.dumps({"input_dir": str(self.books)}), encoding="utf-8")
         self.assertEqual(self.run_cli(), cli.OK)
-        self.assertTrue((self.root / "out" / "one" / "page-0001.json").exists())
-        self.assertTrue((self.root / "out" / "two" / "page-0001.json").exists())
+        self.assertTrue((self.root / "out" / "one" / "pages" / "page-0001.json").exists())
+        self.assertTrue((self.root / "out" / "two" / "pages" / "page-0001.json").exists())
 
     def test_named_path_wins_over_input_dir(self) -> None:
         (self.root / "config.local.json").write_text(json.dumps({"input_dir": str(self.books)}), encoding="utf-8")

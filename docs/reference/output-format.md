@@ -4,10 +4,13 @@
 
 Written to `<output_dir>/<book_id>/`:
 
-- `page-0001.json`, `page-0002.json`, … one per page, numbered from 1 and zero-padded to four digits.
+- `pages/page-0001.json`, `pages/page-0002.json`, … one per page in the `pages` folder, numbered from 1 and
+  zero-padded to four digits.
 - `manifest.json`: one per book, summarizing the run.
 - `combined.txt`: the whole book as one UTF-8 text file, only when `combine.enabled` or `--combine` is on (or
   rebuilt with `--combine-only`). See [Combined text](#combined-text).
+- `<book_id>.docx`: `combined.txt` as an editable Word file, one Word page per book page, only when
+  `docx.enabled` or `--docx` is on (or rebuilt with `--docx-only`). See [Word file](#word-file).
 
 ## Page file
 
@@ -48,7 +51,7 @@ Each candidate has `same_as_winner`. When it is `true` the candidate's `text` is
 ## Combined text
 
 Each page's `winner.text`, in page order, exactly as in the page file (nothing removed: running headers and
-page numbers stay). A marker line before each page traces any passage back to its `page-NNNN.json`:
+page numbers stay). A marker line before each page traces any passage back to its `pages/page-NNNN.json`:
 
 ```text
 --- page 1 ---
@@ -68,6 +71,21 @@ VIVEKACŪDĀMANI
 | `--- page N (unreadable) ---` | The page file exists but isn't valid JSON or has no text field. |
 
 It is rebuilt from the page files every time, so edits made to page files show up after `--combine-only`.
+
+## Word file
+
+An editable Word copy of `combined.txt`, laid out page per page: each book page starts a new Word page at the
+PDF's page size, so Word's page numbers match the PDF's. The `--- page N ---` marker lines are dropped, and each
+page keeps its line breaks, so verses stay verses. Blank lines start new paragraphs.
+
+- **Fonts:** scanned PDFs carry no fonts, so the text uses Palatino Linotype (close to most printed books, and it
+  has the IAST marks) and Nirmala UI for Devanagari. Both ship with Windows.
+- **Size:** one size for the whole book, the largest of 10, 9.5, 9, 8.5 or 8 pt at which all but 2% of the pages
+  fit on one Word page. Those few pages are set smaller on their own (logged as `smaller_text_pages`), so no page
+  runs onto the next and shifts the rest. Line spacing is fixed, a little wider for Devanagari.
+- **Edits:** fix OCR mistakes in `combined.txt`, then run `--docx-only`: it keeps your edited `combined.txt` and
+  rebuilds only the Word file. Edits made in Word itself are lost when the file is rebuilt.
+- **Close it first:** Windows can't replace a `.docx` that is open in Word; the run says so and leaves the old file.
 
 ## Manifest
 
