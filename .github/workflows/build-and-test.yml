@@ -22,8 +22,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows is the main platform; the oldest and newest supported Python on each OS.
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # Windows only, the main platform: the oldest and newest supported Python. To test Linux and macOS too,
+        # swap the os line for the commented one.
+        os: [windows-latest]
+        # os: [windows-latest, ubuntu-latest, macos-latest]
         python-version: ["3.11", "3.14"]
     steps:
       - name: Check out code

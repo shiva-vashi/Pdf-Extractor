@@ -17,7 +17,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   Windows, Linux and macOS.
 - Config paths expand `~` as well as environment variables.
 - `constraints.txt` pins exact versions of every dependency (`scripts/freeze_constraints.py` regenerates it).
-- CI runs on Windows, Ubuntu and macOS with Python 3.11 and 3.14. The required check is now `All tests`.
+- CI runs on Windows with Python 3.11 and 3.14 (Ubuntu and macOS are in the workflow, commented out). The
+  required check is now `All tests`.
 - `run.ps1` and `scripts/setup-env.ps1` also work in PowerShell 7 on Linux and macOS.
 
 ### Fixed
