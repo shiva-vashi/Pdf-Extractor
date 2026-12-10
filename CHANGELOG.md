@@ -5,6 +5,10 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- OCR language files download themselves: the first time a run needs OCR, each `<language>.traineddata` missing
+  from `ocr.tessdata_dir` is fetched from the official `tessdata_best` repository (logged as `ocr.download`).
+  Nothing to set up by hand; offline, put the files there yourself. A folder named only by `TESSDATA_PREFIX` is
+  never written to.
 - `html.enabled` / `--html` / `--html-only`: each book as `<book_id>.html`, set from the same plan as the Word
   file, one printed page per book page. Print it from any browser (Save as PDF) to get the book's PDF, with
   correctly shaped Devanagari and no package at all.
@@ -18,6 +22,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   HTML from a browser instead. A `pdf` section left in a config is ignored.
 
 ### Changed
+- `config.json` keeps everything under `.output/` (gitignored) by default: `pdfs` (`input_dir`, was `null`), the
+  books (`output_dir`, was `output/books`), `logs` (was `logs`) and `tessdata` (`ocr.tessdata_dir`, was `null`).
 - Python 3.14 or newer is required (was 3.11). `setup-env` rebuilds a `.venv` made with an older Python; mypy
   and ruff check against 3.14.
 - Windows on ARM: `setup-env.ps1` (and so `run.ps1` / `run.bat`) builds `.venv` from an x64 Python, which

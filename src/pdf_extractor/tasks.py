@@ -148,7 +148,7 @@ def create_task(request: RunRequest, settings: Settings, ctx: LogContext, report
         return RebuildOutputsTask(settings, ctx, rebuild_outputs(request, settings, ctx, reporter), what,
                                   request.book_id)
     return ExtractBooksTask(settings, ctx, build_extractors(settings.extractors, settings.workers), chooser,
-                            build_ocr(settings.ocr, settings.workers), extraction_outputs(settings, ctx, reporter),
+                            build_ocr(settings.ocr, settings.workers, ctx), extraction_outputs(settings, ctx, reporter),
                             reporter, request.book_id)
 
 

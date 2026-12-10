@@ -7,9 +7,9 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
 
 ```json
 {
-  "input_dir": null,
-  "output_dir": "output/books",
-  "log_dir": "logs",
+  "input_dir": ".output/pdfs",
+  "output_dir": ".output",
+  "log_dir": ".output/logs",
   "min_text_chars": 20,
   "workers": 0,
   "extractors": { "enabled": ["pymupdf", "pdfplumber", "pypdf"] },
@@ -20,7 +20,7 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
   "ocr": {
     "enabled": true,
     "languages": "Latin+Devanagari",
-    "tessdata_dir": null,
+    "tessdata_dir": ".output/tessdata",
     "dpi": 300,
     "iast_fixes": true
   },
@@ -46,8 +46,8 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
 
 | Key | Meaning |
 |---|---|
-| `input_dir` | The folder of PDFs to read when the command line names none (every `*.pdf` directly in it). `null` in `config.json`, so set it in `config.local.json`. Relative paths are relative to the project root. |
-| `output_dir` | Where page JSON goes, one folder per book. Relative paths are relative to the project root. The folder is gitignored. |
+| `input_dir` | The folder of PDFs to read when the command line names none (every `*.pdf` directly in it). `.output/pdfs` by default; `null` for none. Relative paths are relative to the project root. |
+| `output_dir` | Where page JSON goes, one folder per book. Relative paths are relative to the project root. `.output` is gitignored. |
 | `log_dir` | Where `automation.log` and `events.jsonl` go. |
 | `workers` | How many processes pdfplumber, the slowest extractor, may use for one book: the book is split into page ranges read in parallel. `0` means one per CPU core; `1` turns it off. Books shorter than 8 pages per worker use fewer. |
 | `min_text_chars` | A page with fewer non-whitespace characters than this has no text layer. |
@@ -56,7 +56,7 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
 | `scoring.conflict_threshold` | From 0 to 1. Below this pairwise similarity the page counts as a conflict. |
 | `ocr.enabled` | Read pages without a text layer by OCR. On by default. |
 | `ocr.languages` | Tesseract models joined with `+`. `Latin` covers English and IAST diacritics, `Devanagari` covers Sanskrit and Hindi. Each needs `<name>.traineddata` in `tessdata_dir`. |
-| `ocr.tessdata_dir` | Folder with the language files. `null` uses the `TESSDATA_PREFIX` environment variable; set it per machine in `config.local.json`. |
+| `ocr.tessdata_dir` | Folder with the language files. A missing one is downloaded into it from `tessdata_best` the first time OCR needs it ([OCR](../guides/ocr.md#language-files)). `null` uses the `TESSDATA_PREFIX` environment variable, a folder the app only reads, never downloads into. |
 | `ocr.dpi` | Resolution the page is rendered at for OCR, 72 to 1200. 300 suits printed books. |
 | `ocr.iast_fixes` | Map look-alike letters Tesseract confuses with IAST (ş ņ ţ ḑ ļ ŗ) to the IAST dot-below letters (ṣ ṇ ṭ ḍ ḷ ṛ). |
 | `combine.enabled` | Write `<book_id>/combined.txt`, the whole book with page markers, at the end of each book. Off by default; `--combine` / `--no-combine` override it for one run. |
@@ -77,7 +77,8 @@ Invalid values stop the run with exit code 2 and a message naming the key.
 ```json
 {
   "input_dir": "D:/Books/pdfs",
-  "output_dir": "D:/Books/extracted/books",
-  "log_dir": "D:/Books/extracted/logs"
+  "output_dir": "D:/Books/extracted",
+  "log_dir": "D:/Books/extracted/logs",
+  "ocr": { "tessdata_dir": "D:/Books/tessdata" }
 }
 ```

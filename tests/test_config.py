@@ -29,7 +29,7 @@ class SettingsLoadTests(unittest.TestCase):
         self.assertFalse(s.llm.enabled)
         self.assertEqual(s.llm.provider, "ollama")
         self.assertEqual(s.extractors, ("pymupdf", "pdfplumber", "pypdf"))
-        self.assertEqual(s.output_dir, self.root / "output" / "books")
+        self.assertEqual(s.output_dir, self.root / ".output")
         self.assertAlmostEqual(sum(s.scoring.weights.values()), 1.0)
 
     def test_local_file_overrides_single_keys(self) -> None:
@@ -40,9 +40,12 @@ class SettingsLoadTests(unittest.TestCase):
         self.assertTrue(s.llm.enabled)
         self.assertEqual(s.llm.model, "qwen3:14b")  # untouched keys keep their values
 
-    def test_input_dir_is_none_in_the_committed_config(self) -> None:
+    def test_committed_config_keeps_everything_under_dot_output(self) -> None:
         self.write("config.json", base_config())
-        self.assertIsNone(Settings.load(root=self.root).input_dir)
+        s = Settings.load(root=self.root)
+        out = self.root / ".output"
+        self.assertEqual((s.input_dir, s.output_dir, s.log_dir, s.ocr.tessdata_dir),
+                         (out / "pdfs", out, out / "logs", out / "tessdata"))
 
     def test_input_dir_from_local_file_resolves_like_other_paths(self) -> None:
         self.write("config.json", base_config())
@@ -118,11 +121,6 @@ class SettingsLoadTests(unittest.TestCase):
         self.write("config.json", data)
         with self.assertRaisesRegex(ConfigError, "ocr must be an object"):
             Settings.load(root=self.root)
-
-
-        self.write("config.json", base_config())
-        s = Settings.load(root=self.root)
-        self.assertEqual(s.log_dir, self.root / "logs")
 
     def test_missing_config_file_is_a_config_error(self) -> None:
         with self.assertRaises(ConfigError):

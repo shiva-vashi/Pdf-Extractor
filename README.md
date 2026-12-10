@@ -13,8 +13,8 @@ like the printed book with linked contents, which any browser prints to PDF (`co
 config).
 
 Pages without a text layer (scanned books) are read with OCR: Tesseract, bundled in `.venv` through `tesserocr`, with
-English/IAST (`Latin`) and Sanskrit (`Devanagari`) models. Only the language files live outside the project; see
-[OCR](docs/guides/ocr.md).
+English/IAST (`Latin`) and Sanskrit (`Devanagari`) models. The language files are downloaded into
+`.output/tessdata` the first time OCR needs them; see [OCR](docs/guides/ocr.md).
 
 > Last updated: 2026-12-10
 

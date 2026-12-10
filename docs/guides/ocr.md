@@ -10,23 +10,35 @@ Tesseract OCR. Pages that do have a text layer never go to OCR.
 | Piece | Where | Notes |
 |---|---|---|
 | Tesseract engine | `.venv`, inside the `tesserocr` package | Installed by `setup-env` with the other packages. Nothing in Program Files, no PATH change, no admin rights. Rebuilding or deleting `.venv` removes it. |
-| Language files (`*.traineddata`) | `ocr.tessdata_dir`, for example `D:\Work\Meta data\Pdf-Extractor\tessdata` | Plain data files, not installed. Too large for git. |
+| Language files (`*.traineddata`) | `ocr.tessdata_dir`, `.output/tessdata` by default | Plain data files, not installed. Downloaded on first use; too large for git (`.output` is gitignored). |
 
-## Get the language files
+## Language files
 
-Download them from the official `tessdata_best` repository into your `tessdata_dir`:
+Nothing to do by hand. The first time a run needs OCR, each language in `ocr.languages` without its
+`<name>.traineddata` in `ocr.tessdata_dir` is downloaded there from the official
+[tessdata_best](https://github.com/tesseract-ocr/tessdata_best) repository, logged as `ocr.download`. Later runs
+use the files already there. Script models, whose names start with a capital (`Latin`, `Devanagari`), come from its
+`script/` folder; language models (`eng`, `san`) from the top. The defaults are about 125 MB.
+
+- A run whose books all have a text layer downloads nothing.
+- A failed download (no network, a proxy, an unknown language name) is logged as `ocr.fail` naming the file and its
+  URL; those pages stay without text, and the next run tries again. Nothing half-written is left behind.
+- Offline, put the files in `tessdata_dir` yourself, from the same URLs:
 
 ```powershell
-$t = "D:\Work\Meta data\Pdf-Extractor\tessdata"; New-Item -ItemType Directory -Force $t | Out-Null
+$t = ".output\tessdata"; New-Item -ItemType Directory -Force $t | Out-Null
 Invoke-WebRequest https://github.com/tesseract-ocr/tessdata_best/raw/main/script/Latin.traineddata -OutFile "$t\Latin.traineddata"
 Invoke-WebRequest https://github.com/tesseract-ocr/tessdata_best/raw/main/script/Devanagari.traineddata -OutFile "$t\Devanagari.traineddata"
 ```
 
-Then point the app at the folder in `config.local.json`:
+To keep them elsewhere, set the folder in `config.local.json`:
 
 ```json
-{ "ocr": { "tessdata_dir": "D:/Work/Meta data/Pdf-Extractor/tessdata" } }
+{ "ocr": { "tessdata_dir": "D:/Books/tessdata" } }
 ```
+
+With `tessdata_dir` set to `null`, the app reads the folder named by the `TESSDATA_PREFIX` environment variable
+(a Tesseract installed outside the app) and never downloads into it.
 
 ## Languages
 

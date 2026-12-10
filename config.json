@@ -1,7 +1,7 @@
 {
-  "input_dir": null,
-  "output_dir": "output/books",
-  "log_dir": "logs",
+  "input_dir": ".output/pdfs",
+  "output_dir": ".output",
+  "log_dir": ".output/logs",
   "min_text_chars": 20,
   "workers": 0,
   "extractors": {
@@ -18,7 +18,7 @@
   "ocr": {
     "enabled": true,
     "languages": "Latin+Devanagari",
-    "tessdata_dir": null,
+    "tessdata_dir": ".output/tessdata",
     "dpi": 300,
     "iast_fixes": true
   },

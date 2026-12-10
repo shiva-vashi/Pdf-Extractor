@@ -1,12 +1,15 @@
+import io
 import os
 import sys
 import tempfile
 import types
 import unittest
+import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
+from pdf_extractor.ocr import tessdata
 from pdf_extractor.ocr import tesseract as tess
 from pdf_extractor.config import OcrSettings
 from pdf_extractor.core.exceptions import PdfError
@@ -103,15 +106,44 @@ class TesseractOcrTests(unittest.TestCase):
     def test_no_pages_needs_nothing(self) -> None:
         self.assertEqual(list(self.engine(tessdata=Path("does-not-exist")).ocr_pages(Path("b.pdf"), [])), [])
 
-    def test_missing_language_file_is_a_pdf_error(self) -> None:
+    def test_missing_language_file_is_downloaded_into_tessdata_dir_and_logged(self) -> None:
         (self.tessdata / "Devanagari.traineddata").unlink()
-        with self.assertRaisesRegex(PdfError, "Devanagari.traineddata"):
+        ctx = mock.Mock()
+        engine = tess.TesseractOcr("Latin+Devanagari", self.tessdata, 300, True, 1, ctx)
+        with mock.patch.object(tessdata.urllib.request, "urlopen", return_value=io.BytesIO(b"model")) as urlopen:
+            self.assertEqual(len(self.run_engine(engine, [1])), 1)
+            self.run_engine(engine, [2])  # already there: not downloaded again
+        urlopen.assert_called_once()
+        self.assertEqual(urlopen.call_args.args[0], tessdata.BASE_URL + "script/Devanagari.traineddata")
+        self.assertEqual((self.tessdata / "Devanagari.traineddata").read_bytes(), b"model")
+        self.assertEqual(ctx.info.call_args.args[0], "ocr.download")
+
+    def test_language_models_come_from_the_top_folder_and_the_folder_is_created(self) -> None:
+        folder = self.tessdata / "new" / "tessdata"
+        with mock.patch.object(tessdata.urllib.request, "urlopen",
+                               side_effect=lambda *args, **kwargs: io.BytesIO(b"m")) as urlopen:
+            self.assertEqual(tessdata.download_missing(folder, "eng+Latin"), ["eng", "Latin"])
+        self.assertEqual([c.args[0] for c in urlopen.call_args_list],
+                         [tessdata.BASE_URL + "eng.traineddata", tessdata.BASE_URL + "script/Latin.traineddata"])
+
+    def test_failed_download_is_a_pdf_error_and_leaves_no_partial_file(self) -> None:
+        (self.tessdata / "Devanagari.traineddata").unlink()
+        failure = urllib.error.URLError("no network")
+        with mock.patch.object(tessdata.urllib.request, "urlopen", side_effect=failure), \
+                self.assertRaisesRegex(PdfError, "couldn't download .*Devanagari.traineddata"):
             self.run_engine(self.engine(), [1])
+        self.assertEqual(sorted(p.name for p in self.tessdata.iterdir()), ["Latin.traineddata"])
 
     def test_tessdata_comes_from_the_environment_when_not_configured(self) -> None:
         engine = tess.TesseractOcr("Latin+Devanagari", None, 300, True, 1)
         with mock.patch.dict(os.environ, {"TESSDATA_PREFIX": str(self.tessdata)}):
             self.assertEqual(len(self.run_engine(engine, [1])), 1)
+            # A folder named only by TESSDATA_PREFIX belongs to another Tesseract: nothing is downloaded into it.
+            (self.tessdata / "Devanagari.traineddata").unlink()
+            with mock.patch.object(tessdata.urllib.request, "urlopen") as urlopen, \
+                    self.assertRaisesRegex(PdfError, "missing in .*Devanagari.traineddata"):
+                self.run_engine(engine, [1])
+            urlopen.assert_not_called()
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaisesRegex(PdfError, "tessdata_dir"):
             list(engine.ocr_pages(Path("b.pdf"), [1]))
 

@@ -1,8 +1,9 @@
 """Tesseract OCR through tesserocr, whose wheel bundles the Tesseract engine, so nothing is installed outside .venv.
 
 Each page is rendered with PyMuPDF at `dpi` in grayscale and read with the configured languages. The language
-files (`<name>.traineddata`) come from `tessdata_dir`. Pages are shared out to `workers` processes, each of which
-loads the models once, and results come back page by page as they finish.
+files (`<name>.traineddata`) come from `tessdata_dir`, downloaded there the first time they are needed (see
+tessdata.py). Pages are shared out to `workers` processes, each of which loads the models once, and results come
+back page by page as they finish.
 """
 
 from __future__ import annotations
@@ -13,8 +14,10 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
+from pdf_extractor.core.events import LogContext
 from pdf_extractor.core.exceptions import PdfError
 from pdf_extractor.core.types import OcrPage
+from pdf_extractor.ocr.tessdata import download_missing, missing_models
 
 ENGINE = "tesseract"
 # Tesseract's Latin model sometimes reads IAST's dot-below letters as the look-alike cedilla or comma-below letters
@@ -63,22 +66,34 @@ def _ocr_page(page_no: int) -> tuple[int, OcrPage]:
 class TesseractOcr:
     name = ENGINE
 
-    def __init__(self, languages: str, tessdata_dir: Path | None, dpi: int, iast_fixes: bool, workers: int) -> None:
+    def __init__(self, languages: str, tessdata_dir: Path | None, dpi: int, iast_fixes: bool, workers: int,
+                 ctx: LogContext | None = None) -> None:
         self.languages = languages
         self.tessdata_dir = tessdata_dir
         self.dpi = dpi
         self.iast_fixes = iast_fixes
         self.workers = max(1, workers)
+        self.ctx = ctx
 
     def _tessdata(self) -> str:
+        """The language files' folder. Missing files are downloaded into tessdata_dir first (not into a folder
+        that only TESSDATA_PREFIX names, which belongs to a Tesseract installed outside the app)."""
         folder = self.tessdata_dir or (Path(os.environ["TESSDATA_PREFIX"]) if os.environ.get("TESSDATA_PREFIX")
                                        else None)
         if folder is None:
             raise PdfError("OCR needs language files: set ocr.tessdata_dir in config.local.json or TESSDATA_PREFIX")
-        missing = [lang for lang in self.languages.split("+") if not (folder / f"{lang}.traineddata").is_file()]
+        if self.tessdata_dir is not None:
+            download_missing(folder, self.languages, self._log_download)
+        missing = missing_models(folder, self.languages)
         if missing:
             raise PdfError(f"OCR language files missing in {folder}: {', '.join(m + '.traineddata' for m in missing)}")
         return str(folder)
+
+    def _log_download(self, language: str, url: str, size: int, ms: float) -> None:
+        if self.ctx:
+            self.ctx.info("ocr.download", f"OCR language file {language}.traineddata downloaded "
+                          f"({size / 1_000_000:.0f} MB)", "success", duration_ms=ms, language=language, url=url,
+                          bytes=size)
 
     def ocr_pages(self, pdf_path: Path, pages: list[int]) -> Iterator[tuple[int, OcrPage]]:
         """(page, OCR result) for each of `pages` (1-based), yielded as each page finishes, so the caller can write
