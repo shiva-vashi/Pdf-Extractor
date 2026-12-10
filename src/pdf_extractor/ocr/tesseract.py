@@ -9,6 +9,7 @@ back page by page as they finish.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -26,6 +27,10 @@ IAST_FIXES = str.maketrans({
     "ş": "ṣ", "Ş": "Ṣ", "ș": "ṣ", "Ș": "Ṣ", "ņ": "ṇ", "Ņ": "Ṇ", "ţ": "ṭ", "Ţ": "Ṭ", "ț": "ṭ", "Ț": "Ṭ",
     "ḑ": "ḍ", "Ḑ": "Ḍ", "ļ": "ḷ", "Ļ": "Ḷ", "ŗ": "ṛ", "Ŗ": "Ṛ",
 })
+# A list label alone on its line: (a), (iv), (3), a), 3).
+_LABEL_LINE = re.compile(r"^\(?(?:[a-z]|[ivx]{1,4}|\d{1,2})\)$")
+# One detached label can be the book's own layout; two or more on a page is the column mix-up.
+_LABELS_FOR_SINGLE_COLUMN = 2
 
 
 # One OCR session per worker process: the PDF and the Tesseract models are loaded once, then reused per page.
@@ -40,7 +45,7 @@ def _open_session(pdf_path: Path, languages: str, tessdata: str, dpi: int, iast_
     import tesserocr
 
     _session.update(doc=pymupdf.open(pdf_path), api=tesserocr.PyTessBaseAPI(path=tessdata, lang=languages),
-                    dpi=dpi, iast_fixes=iast_fixes, gray=pymupdf.csGRAY)
+                    dpi=dpi, iast_fixes=iast_fixes, gray=pymupdf.csGRAY, psm=tesserocr.PSM)
 
 
 def _close_session() -> None:
@@ -50,17 +55,36 @@ def _close_session() -> None:
     _session.clear()
 
 
+def detached_labels(text: str) -> int:
+    """How many lines are only a list label, such as `(a)`, `(3)` or `iv)`."""
+    return sum(1 for line in text.splitlines() if _LABEL_LINE.match(line.strip()))
+
+
+def _read(api: Any, image: Any, psm: int) -> tuple[str, float]:
+    api.SetPageSegMode(psm)
+    api.SetImage(image)
+    return api.GetUTF8Text() or "", max(0.0, float(api.MeanTextConf())) / 100
+
+
 def _ocr_page(page_no: int) -> tuple[int, OcrPage]:
     """OCR one 1-based page with this process's session. Module-level so a worker process can run it."""
     from PIL import Image
 
     pix = _session["doc"][page_no - 1].get_pixmap(dpi=_session["dpi"], colorspace=_session["gray"])
-    api = _session["api"]
-    api.SetImage(Image.frombytes("L", (pix.width, pix.height), pix.samples))
-    text = api.GetUTF8Text() or ""
+    api, psm = _session["api"], _session["psm"]
+    image = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+    text, confidence = _read(api, image, psm.AUTO)
+    # Automatic layout analysis can take the hanging labels of a list ((a), (b), ...) for a column of their own and
+    # move them, and the page number, away from their items. Reading the page again as one column keeps them in
+    # place; that reading is used only when it detaches fewer labels, as it splits paragraphs less reliably.
+    labels = detached_labels(text)
+    if labels >= _LABELS_FOR_SINGLE_COLUMN:
+        column_text, column_confidence = _read(api, image, psm.SINGLE_COLUMN)
+        if detached_labels(column_text) < labels:
+            text, confidence = column_text, column_confidence
     if _session["iast_fixes"]:
         text = text.translate(IAST_FIXES)
-    return page_no, OcrPage(text=text, confidence=max(0.0, float(api.MeanTextConf())) / 100)
+    return page_no, OcrPage(text=text, confidence=confidence)
 
 
 class TesseractOcr:

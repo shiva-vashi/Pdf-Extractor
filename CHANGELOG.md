@@ -60,6 +60,10 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `run.ps1` and `scripts/setup-env.ps1` also work in PowerShell 7 on Linux and macOS.
 
 ### Fixed
+- OCR moved the hanging labels of a list ((a), (b), ... or (1), (2), ...) and the page number into the middle of
+  the page, away from their items (Vivekacudamani pages 319, 324, 356, 357). A page whose text has two or more
+  lines that are only a label is now read again as a single column, and that reading is kept when it detaches
+  fewer labels. Other pages read exactly as before.
 - A run crashed, skipping the remaining books, when a book name outside the console code page (Devanagari, for
   example) was printed while output was redirected (Task Scheduler, `> file`). The console is now UTF-8.
 - Two PDFs that map to the same book folder (`My Book.pdf` and `My_Book.pdf`, or names differing only in case)

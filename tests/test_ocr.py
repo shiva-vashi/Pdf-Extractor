@@ -37,24 +37,31 @@ class _Doc:
 
 
 class _Api:
-    """A fake PyTessBaseAPI: page N reads as "page N ş" with confidence 90."""
+    """A fake PyTessBaseAPI: page N reads as "page N ş" with confidence 90, or as `layouts[psm]` when set."""
 
     count = 0
+    layouts: dict[int, str] = {}
 
     def __init__(self, path: str, lang: str) -> None:
-        self.path, self.lang = path, lang
+        self.path, self.lang, self.psm = path, lang, _PSM.AUTO
 
     def End(self) -> None:
         return None
+
+    def SetPageSegMode(self, psm: int) -> None:
+        self.psm = psm
 
     def SetImage(self, image: object) -> None:
         _Api.count += 1
 
     def GetUTF8Text(self) -> str:
-        return f"page {_Api.count} ş"
+        return _Api.layouts.get(self.psm, f"page {_Api.count} ş")
 
     def MeanTextConf(self) -> int:
-        return 90
+        return 90 if self.psm == _PSM.AUTO else 80
+
+
+_PSM = types.SimpleNamespace(AUTO=3, SINGLE_COLUMN=4)
 
 
 def fake_modules(pages: int = 40) -> dict[str, types.ModuleType]:
@@ -63,6 +70,7 @@ def fake_modules(pages: int = 40) -> dict[str, types.ModuleType]:
     pymupdf.csGRAY = object()  # type: ignore[attr-defined]
     tesserocr = types.ModuleType("tesserocr")
     tesserocr.PyTessBaseAPI = _Api  # type: ignore[attr-defined]
+    tesserocr.PSM = _PSM  # type: ignore[attr-defined]
     pil = types.ModuleType("PIL")
     image = types.ModuleType("PIL.Image")
     image.frombytes = lambda mode, size, data: object()  # type: ignore[attr-defined]
@@ -77,9 +85,11 @@ class TesseractOcrTests(unittest.TestCase):
         for lang in ("Latin", "Devanagari"):
             (self.tessdata / f"{lang}.traineddata").write_bytes(b"x")
         _Api.count = 0
+        _Api.layouts = {}
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
+        _Api.layouts = {}
 
     def engine(self, workers: int = 1, iast: bool = True, tessdata: Path | None = None) -> tess.TesseractOcr:
         return tess.TesseractOcr("Latin+Devanagari", tessdata or self.tessdata, 300, iast, workers)
@@ -98,6 +108,27 @@ class TesseractOcrTests(unittest.TestCase):
     def test_iast_fixes_can_be_turned_off(self) -> None:
         read = self.run_engine(self.engine(iast=False), [1])
         self.assertTrue(read[1].text.endswith("ş"))
+
+    def test_list_labels_moved_off_their_items_are_read_again_as_one_column(self) -> None:
+        # Page 324 of the Vivekacudamani: the automatic layout put (c), (d) and the page number in a column of
+        # their own, in the middle of item (b).
+        _Api.layouts = {
+            _PSM.AUTO: "(a)\n\nSince it has conditionings\n\n(b) Since it is a modification\n\n(c)\n\n(d)\n\n310\n\n"
+                       "Since it manifests\n\nSince it is the assemblage",
+            _PSM.SINGLE_COLUMN: "(a) Since it has conditionings\n(b) Since it is a modification\n"
+                                "(c) Since it manifests\n(d) Since it is the assemblage\n310",
+        }
+        read = self.run_engine(self.engine(), [1])[1]
+        self.assertEqual(read.text, _Api.layouts[_PSM.SINGLE_COLUMN])
+        self.assertEqual(read.confidence, 0.8)  # the confidence of the reading kept
+
+    def test_one_column_reading_is_kept_only_when_it_detaches_fewer_labels(self) -> None:
+        _Api.layouts = {_PSM.AUTO: "(1)\n\nOne\n\n(2)\n\nTwo", _PSM.SINGLE_COLUMN: "(1)\nOne\n(2)\nTwo"}
+        self.assertEqual(self.run_engine(self.engine(), [1])[1].text, _Api.layouts[_PSM.AUTO])
+
+    def test_detached_labels_counts_only_lines_that_are_just_a_label(self) -> None:
+        text = "(a)\n (iv) \n3)\n(12)\n(209)\n(a) Since it has\nverse (209)\n(word)"
+        self.assertEqual(tess.detached_labels(text), 4)
 
     def test_parallel_workers_return_every_page(self) -> None:
         read = self.run_engine(self.engine(workers=4), list(range(1, 21)))

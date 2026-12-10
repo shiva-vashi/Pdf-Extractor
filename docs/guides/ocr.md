@@ -56,3 +56,7 @@ Devanagari numerals (`॥११९॥`). Use `eng` alone for English-only books:
   Printed book pages typically score 0.85 to 0.95; low values point to pages worth checking.
 - Known limits: italic IAST can lose a mark (`gundh` for `guṇāḥ`), and decorative ornaments may read as a stray
   character. Page headers and numbers are part of the text.
+- Lists with hanging labels: Tesseract's automatic layout can take the labels ((a), (b), ... or (1), (2), ...)
+  for a column of their own and move them, with the page number, away from their items. When a page's text has
+  two or more lines that are only a label, the page is read again as a single column, and that reading is used if
+  it detaches fewer labels. Only such pages are read twice.
