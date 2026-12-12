@@ -1,5 +1,5 @@
-# Project metadata and every tool's settings. Dependencies stay in requirements*.txt (pinned by constraints.txt),
-# which scripts/setup-env and CI install.
+# Project metadata, dependencies and every tool's settings. uv installs from here: `uv sync` builds .venv with the
+# exact versions in uv.lock (commit it). After changing a dependency, run `uv lock` (or `uv add` / `uv remove`).
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -12,6 +12,30 @@ description = "Extracts the text layer of PDF books, one JSON file per page."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14"
+# tesserocr bundles the Tesseract OCR engine itself, so OCR needs nothing installed outside .venv; only the
+# language files (ocr.tessdata_dir). The LLM chooser (Ollama) needs no package: it calls the local HTTP API with the
+# standard library. python-docx writes the print-ready Word file. The HTML needs no package; a browser prints it to
+# PDF.
+dependencies = [
+    "pymupdf>=2.2",
+    "pdfplumber>=0.11.11",
+    "pypdf>=7.3.1",
+    "tesserocr>=2.13",
+    "python-docx>=1.2",
+]
+
+# Development and test tooling, installed by `uv sync` (add --no-dev to skip it). The unit tests fake every PDF and
+# OCR library, so CI installs only this group (`uv sync --only-group dev`); the exception is python-docx, which the
+# Word file tests use to build real documents.
+[dependency-groups]
+dev = [
+    "pytest>=9.2,<10",
+    "pytest-cov>=7.1,<8",
+    "coverage>=7.18",
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    "python-docx>=1.2",
+]
 
 [project.scripts]
 pdf-extractor = "pdf_extractor.main:main"

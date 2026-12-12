@@ -1,6 +1,6 @@
 # Contributing
 
-> Last updated: 2026-12-10
+> Last updated: 2026-12-11
 
 ## Branches
 
@@ -19,12 +19,12 @@ pull request.
 ## Before opening a pull request
 
 ```powershell
-.\scripts\setup-env.ps1 -Dev
-.\.venv\Scripts\python -m ruff check .
-.\.venv\Scripts\python -m mypy
-.\.venv\Scripts\python -m pytest tests
+uv run ruff check .
+uv run python -m mypy
+uv run pytest tests
 ```
 
+Change dependencies with `uv add` / `uv remove` (or edit `pyproject.toml` and run `uv lock`) and commit `uv.lock`.
 Update `CHANGELOG.md` and the doc page for any behavior you change, and bump that page's `Last updated` date.
 
 ## Issues and security

@@ -31,25 +31,28 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v7
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python-version }}
+          enable-cache: true
 
+      # Only the dev group (pytest, ruff, mypy, python-docx), at the versions in uv.lock; --locked fails the run
+      # if uv.lock is out of date with pyproject.toml. The tests fake the PDF and OCR libraries.
       - name: Install tooling
-        run: python -m pip install --upgrade pip -r requirements-dev.txt
+        run: uv sync --locked --only-group dev
 
       - name: Lint (ruff)
-        run: python -m ruff check . --output-format=github
+        run: uv run --no-sync ruff check . --output-format=github
 
       - name: Type check (mypy)
-        run: python -m mypy
+        run: uv run --no-sync python -m mypy
 
       - name: Run tests with coverage
-        run: python -m coverage run -m pytest tests
+        run: uv run --no-sync coverage run -m pytest tests
 
       - name: Enforce coverage gate
-        run: python -m coverage report
+        run: uv run --no-sync coverage report
 
   # One stable check for the branch rulesets to require, whatever the matrix above contains.
   all-tests:

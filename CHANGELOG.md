@@ -22,6 +22,14 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   HTML from a browser instead. A `pdf` section left in a config is ignored.
 
 ### Changed
+- The environment is managed with [uv](https://docs.astral.sh/uv/) (install it once: `winget install astral-sh.uv`).
+  Dependencies live in `pyproject.toml` (runtime under `[project] dependencies`, tools in the `dev` dependency
+  group) and exact versions in `uv.lock`, at the same versions as before. `run.ps1` / `run.sh` run `uv run`,
+  which creates or updates `.venv` itself; on Windows on ARM `run.ps1` asks uv for an x64 Python. CI installs
+  with `uv sync --locked --only-group dev`, Dependabot updates `uv.lock`, and the VS Code **Set up environment**
+  task runs `uv sync`. Removed: `requirements.txt`, `requirements-dev.txt`, `constraints.txt`,
+  `scripts/freeze_constraints.py` and `scripts/setup-env.ps1` / `setup-env.sh` (use `uv sync`, `uv add`,
+  `uv lock`; see [Environment](docs/guides/environment.md)).
 - `config.json` keeps everything under `.output/` (gitignored) by default: `pdfs` (`input_dir`, was `null`), the
   books (`output_dir`, was `output/books`), `logs` (was `logs`) and `tessdata` (`ocr.tessdata_dir`, was `null`).
 - Python 3.14 or newer is required (was 3.11). `setup-env` rebuilds a `.venv` made with an older Python; mypy

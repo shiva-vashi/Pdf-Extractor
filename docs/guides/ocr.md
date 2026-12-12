@@ -1,6 +1,6 @@
 # OCR for scanned books
 
-> [Docs](../INDEX.md) › Guides › OCR · Last updated: 2026-12-10
+> [Docs](../INDEX.md) › Guides › OCR · Last updated: 2026-12-11
 
 A scanned book has no text layer: each page is a picture of text. Those pages are rendered as images and read by
 Tesseract OCR. Pages that do have a text layer never go to OCR.
@@ -9,7 +9,7 @@ Tesseract OCR. Pages that do have a text layer never go to OCR.
 
 | Piece | Where | Notes |
 |---|---|---|
-| Tesseract engine | `.venv`, inside the `tesserocr` package | Installed by `setup-env` with the other packages. Nothing in Program Files, no PATH change, no admin rights. Rebuilding or deleting `.venv` removes it. |
+| Tesseract engine | `.venv`, inside the `tesserocr` package | Installed by uv (`run.ps1`, `uv sync`) with the other packages. Nothing in Program Files, no PATH change, no admin rights. Rebuilding or deleting `.venv` removes it. |
 | Language files (`*.traineddata`) | `ocr.tessdata_dir`, `.output/tessdata` by default | Plain data files, not installed. Downloaded on first use; too large for git (`.output` is gitignored). |
 
 ## Language files

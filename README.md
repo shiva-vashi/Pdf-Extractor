@@ -16,12 +16,13 @@ Pages without a text layer (scanned books) are read with OCR: Tesseract, bundled
 English/IAST (`Latin`) and Sanskrit (`Devanagari`) models. The language files are downloaded into
 `.output/tessdata` the first time OCR needs them; see [OCR](docs/guides/ocr.md).
 
-> Last updated: 2026-12-10
+> Last updated: 2026-12-11
 
 ## Quick start
 
-`run.ps1` (or `run.bat` from cmd or Task Scheduler) runs the app in the project's own `.venv`. It creates the
-environment on first use and reinstalls packages only when `requirements.txt` changes, so use it for every run:
+Install [uv](https://docs.astral.sh/uv/) once (`winget install astral-sh.uv`). `run.ps1` (or `run.bat` from cmd or
+Task Scheduler) runs the app with uv in the project's own `.venv`. uv creates the environment on first use and
+updates packages only when `uv.lock` changes, so use it for every run:
 
 ```powershell
 .\run.ps1                                          # every PDF in input_dir (set in config.local.json)
@@ -33,8 +34,8 @@ environment on first use and reinstalls packages only when `requirements.txt` ch
 To prepare or repair the environment on its own, see [docs/guides/environment.md](docs/guides/environment.md):
 
 ```powershell
-.\scripts\setup-env.ps1 -Dev                       # plus pytest, ruff, mypy
-.\.venv\Scripts\python -m pytest tests
+uv sync                                            # runtime packages plus pytest, ruff, mypy
+uv run pytest tests
 ```
 
 Tests need no PDF libraries and no LLM server.

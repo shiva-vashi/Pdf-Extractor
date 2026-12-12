@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import docx  # python-docx (requirements-dev.txt): these tests build and reopen real Word files
+import docx  # python-docx (the dev group in pyproject.toml): these tests build and reopen real Word files
 
 from pdf_extractor.publishing import book_style
 from pdf_extractor.publishing import docx_book
