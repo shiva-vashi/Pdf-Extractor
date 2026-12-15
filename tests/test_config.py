@@ -29,7 +29,7 @@ class SettingsLoadTests(unittest.TestCase):
         self.assertFalse(s.llm.enabled)
         self.assertEqual(s.llm.provider, "ollama")
         self.assertEqual(s.extractors, ("pymupdf", "pdfplumber", "pypdf"))
-        self.assertEqual(s.output_dir, self.root / "output" / "books")
+        self.assertEqual(s.output_dir, self.root / ".output")
         self.assertAlmostEqual(sum(s.scoring.weights.values()), 1.0)
 
     def test_local_file_overrides_single_keys(self) -> None:
@@ -40,9 +40,12 @@ class SettingsLoadTests(unittest.TestCase):
         self.assertTrue(s.llm.enabled)
         self.assertEqual(s.llm.model, "qwen3:14b")  # untouched keys keep their values
 
-    def test_input_dir_is_none_in_the_committed_config(self) -> None:
+    def test_committed_config_keeps_everything_under_dot_output(self) -> None:
         self.write("config.json", base_config())
-        self.assertIsNone(Settings.load(root=self.root).input_dir)
+        s = Settings.load(root=self.root)
+        out = self.root / ".output"
+        self.assertEqual((s.input_dir, s.output_dir, s.log_dir, s.ocr.tessdata_dir),
+                         (out / "pdfs", out, out / "logs", out / "tessdata"))
 
     def test_input_dir_from_local_file_resolves_like_other_paths(self) -> None:
         self.write("config.json", base_config())
@@ -95,17 +98,9 @@ class SettingsLoadTests(unittest.TestCase):
             with self.assertRaisesRegex(ConfigError, message):
                 Settings.load(root=self.root)
 
-    def test_pdf_is_off_by_default_and_validated(self) -> None:
-        self.write("config.json", base_config())
-        settings = Settings.load(root=self.root)
-        self.assertEqual((settings.pdf.enabled, settings.pdf.fonts_dir), (False, None))
-        self.write("config.local.json", {"pdf": {"enabled": True, "fonts_dir": "fonts"}})
-        self.assertEqual(Settings.load(root=self.root).pdf.fonts_dir, self.root / "fonts")
-        for bad, message in (({"enabled": 1, "fonts_dir": None}, "pdf.enabled"), ([], "pdf must be an object"),
-                             ({"enabled": True, "fonts_dir": ""}, "pdf.fonts_dir")):
-            self.write("config.local.json", {"pdf": bad})
-            with self.assertRaisesRegex(ConfigError, message):
-                Settings.load(root=self.root)
+    def test_a_config_from_before_the_pdf_writer_was_removed_still_loads(self) -> None:
+        self.write("config.json", {**base_config(), "pdf": {"enabled": True, "fonts_dir": None}})
+        self.assertFalse(hasattr(Settings.load(root=self.root), "pdf"))
 
     def test_ocr_settings_load_and_validate(self) -> None:
         self.write("config.json", base_config())
@@ -126,11 +121,6 @@ class SettingsLoadTests(unittest.TestCase):
         self.write("config.json", data)
         with self.assertRaisesRegex(ConfigError, "ocr must be an object"):
             Settings.load(root=self.root)
-
-
-        self.write("config.json", base_config())
-        s = Settings.load(root=self.root)
-        self.assertEqual(s.log_dir, self.root / "logs")
 
     def test_missing_config_file_is_a_config_error(self) -> None:
         with self.assertRaises(ConfigError):
@@ -216,6 +206,19 @@ class SettingsLoadTests(unittest.TestCase):
         self.write("config.json", data)
         with self.assertRaises(ConfigError):
             Settings.load(root=self.root)
+
+    def test_progress_log_percent_loads_and_is_validated(self) -> None:
+        self.write("config.json", base_config())
+        self.assertEqual(Settings.load(root=self.root).progress_log_percent, 5.0)
+        for good in (0, 2.5, 100):
+            with self.subTest(value=good):
+                self.write("config.json", {**base_config(), "progress_log_percent": good})
+                self.assertEqual(Settings.load(root=self.root).progress_log_percent, float(good))
+        for bad in (-1, 101, True, "5", None):
+            with self.subTest(value=bad):
+                self.write("config.json", {**base_config(), "progress_log_percent": bad})
+                with self.assertRaisesRegex(ConfigError, "progress_log_percent"):
+                    Settings.load(root=self.root)
 
     def test_config_json_that_is_not_an_object_is_rejected(self) -> None:
         (self.root / "config.json").write_text("[1, 2]", encoding="utf-8")

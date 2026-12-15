@@ -1,4 +1,4 @@
-# All version updates (pip and GitHub Actions) arrive as one pull request to `stage`.
+# All version updates (uv and GitHub Actions) arrive as one pull request to `stage`.
 # Dependabot reads this file from the default branch, so changes take effect once they reach `main`.
 version: 2
 
@@ -9,7 +9,7 @@ multi-ecosystem-groups:
       interval: weekly
 
 updates:
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies

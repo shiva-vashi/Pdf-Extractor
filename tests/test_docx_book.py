@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import docx  # python-docx (requirements-dev.txt): these tests build and reopen real Word files
+import docx  # python-docx (the dev group in pyproject.toml): these tests build and reopen real Word files
 
 from pdf_extractor.publishing import book_style
 from pdf_extractor.publishing import docx_book
@@ -90,6 +90,17 @@ class WriteDocxTests(unittest.TestCase):
         intro = paragraphs["Introduction\t1"]
         self.assertIsNone(intro._p.find(f"{W}hyperlink"))  # page 1 is the contents page itself
         self.assertIsNone(paragraphs["2. The Fit Student\t9"]._p.find(f"{W}hyperlink"))  # page 10 doesn't exist
+
+    def test_list_items_hang_their_label(self) -> None:
+        result = self.build("--- page 1 ---\n(a) The first reason (a term) - The text of the item,\n"
+                            "which runs on over several full lines\nas prose does, and ends.\n",
+                            {1: BOOK})
+        item = docx.Document(str(result.path)).paragraphs[0]
+        fmt = item.paragraph_format
+        self.assertEqual(item.text, "(a)\tThe first reason (a term) - The text of the item, which runs on over several "
+                                    "full lines as prose does, and ends.")
+        self.assertEqual((fmt.left_indent, fmt.first_line_indent), (fmt.tab_stops[0].position, -fmt.left_indent))
+        self.assertGreater(fmt.left_indent, 0)
 
     def test_an_overfull_page_is_set_smaller_on_its_own(self) -> None:
         crowded = "\n\n".join(["a crowded line of text " * 3] * 60)

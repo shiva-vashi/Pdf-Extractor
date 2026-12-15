@@ -1,0 +1,398 @@
+{
+  "_meta": {
+    "description": "Shared events of every app (one ECS schema, apps told apart by service.name). Load with setup.ps1."
+  },
+  "index_patterns": [
+    "logs-apps-*"
+  ],
+  "data_stream": {},
+  "priority": 250,
+  "template": {
+    "settings": {
+      "index.lifecycle.name": "apps-events-90d",
+      "index.number_of_replicas": 0,
+      "index.codec": "best_compression"
+    },
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "@timestamp": {
+          "type": "date"
+        },
+        "message": {
+          "type": "match_only_text"
+        },
+        "log": {
+          "properties": {
+            "level": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "logger": {
+              "type": "keyword",
+              "ignore_above": 1024
+            }
+          }
+        },
+        "ecs": {
+          "properties": {
+            "version": {
+              "type": "keyword",
+              "ignore_above": 1024
+            }
+          }
+        },
+        "service": {
+          "properties": {
+            "name": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "version": {
+              "type": "keyword",
+              "ignore_above": 1024
+            }
+          }
+        },
+        "host": {
+          "properties": {
+            "name": {
+              "type": "keyword",
+              "ignore_above": 1024
+            }
+          }
+        },
+        "event": {
+          "properties": {
+            "kind": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "dataset": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "action": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "outcome": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "start": {
+              "type": "date"
+            },
+            "end": {
+              "type": "date"
+            },
+            "duration": {
+              "type": "long"
+            }
+          }
+        },
+        "trace": {
+          "properties": {
+            "id": {
+              "type": "keyword",
+              "ignore_above": 1024
+            }
+          }
+        },
+        "http": {
+          "properties": {
+            "request": {
+              "properties": {
+                "method": {
+                  "type": "keyword",
+                  "ignore_above": 1024
+                },
+                "bytes": {
+                  "type": "long"
+                }
+              }
+            },
+            "response": {
+              "properties": {
+                "status_code": {
+                  "type": "long"
+                },
+                "bytes": {
+                  "type": "long"
+                }
+              }
+            }
+          }
+        },
+        "url": {
+          "properties": {
+            "full": {
+              "type": "wildcard"
+            }
+          }
+        },
+        "error": {
+          "properties": {
+            "type": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "code": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "message": {
+              "type": "match_only_text"
+            },
+            "stack_trace": {
+              "type": "wildcard"
+            }
+          }
+        },
+        "app": {
+          "properties": {
+            "schema": {
+              "type": "integer"
+            },
+            "run_id": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "batch_id": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "channel": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "playlist": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "provider": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "item_status": {
+              "type": "keyword",
+              "ignore_above": 1024
+            },
+            "topic": {
+              "type": "keyword",
+              "ignore_above": 1024,
+              "fields": {
+                "text": {
+                  "type": "match_only_text"
+                }
+              }
+            },
+            "attempt": {
+              "type": "integer"
+            },
+            "retryable": {
+              "type": "boolean"
+            },
+            "llm": {
+              "properties": {
+                "model": {
+                  "type": "keyword",
+                  "ignore_above": 1024
+                },
+                "purpose": {
+                  "type": "keyword",
+                  "ignore_above": 1024
+                },
+                "prompt_tokens": {
+                  "type": "long"
+                },
+                "completion_tokens": {
+                  "type": "long"
+                },
+                "tokens_per_sec": {
+                  "type": "float"
+                }
+              }
+            },
+            "tts": {
+              "properties": {
+                "voice": {
+                  "type": "keyword",
+                  "ignore_above": 1024
+                },
+                "audio_seconds": {
+                  "type": "float"
+                },
+                "realtime_factor": {
+                  "type": "float"
+                }
+              }
+            },
+            "image": {
+              "properties": {
+                "model": {
+                  "type": "keyword",
+                  "ignore_above": 1024
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            },
+            "upload": {
+              "properties": {
+                "video_id": {
+                  "type": "keyword",
+                  "ignore_above": 1024
+                }
+              }
+            },
+            "metadataDropped": {
+              "type": "integer"
+            },
+            "metadataKey1Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey1Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey2Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey2Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey3Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey3Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey4Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey4Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey5Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey5Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey6Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey6Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey7Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey7Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey8Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey8Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey9Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey9Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            },
+            "metadataKey10Name": {
+              "type": "keyword",
+              "ignore_above": 64
+            },
+            "metadataKey10Value": {
+              "type": "keyword",
+              "ignore_above": 256,
+              "fields": {
+                "num": {
+                  "type": "double",
+                  "ignore_malformed": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

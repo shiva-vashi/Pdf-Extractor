@@ -147,6 +147,26 @@ class ChooseCandidateTests(unittest.TestCase):
         self.assertIsNone(choice.choice)
         self.assertIn("down", choice.fallback_reason)
 
+    def test_fallback_is_logged_as_a_handled_failure_with_its_error_code(self) -> None:
+        with self.assertLogs("pdf_extractor", level="WARNING") as logs:
+            choose_candidate(FakeChooser(error=LlmError("connection refused")), candidates(), context())
+
+        record = logs.records[0]
+        self.assertEqual(record.levelname, "WARNING")
+        self.assertEqual(record.event["action"], "llm.fallback")
+        self.assertEqual(record.event["outcome"], "failure")
+        self.assertEqual(record.event["error"]["type"], "LlmError")
+        self.assertEqual(record.event["error"]["code"], "llm_unreachable")
+
+    def test_unknown_id_fallback_is_a_failure_without_an_exception(self) -> None:
+        with self.assertLogs("pdf_extractor", level="WARNING") as logs:
+            choose_candidate(FakeChooser(answer="nope"), candidates(), context())
+
+        event = logs.records[0].event
+        self.assertEqual(event["outcome"], "failure")
+        self.assertEqual(event["error"]["type"], "Error")
+        self.assertEqual(event["metadata"], {"choice": "nope"})
+
     def test_crash_is_a_fallback_too(self) -> None:
         choice = choose_candidate(FakeChooser(error=KeyError("x")), candidates(), context())
         self.assertIsNone(choice.choice)

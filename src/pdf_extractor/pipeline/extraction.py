@@ -23,7 +23,7 @@ def run_extractors(pdf_path: Path, extractors: list[Extractor], ctx: LogContext)
         except Exception as exc:
             # An expected PdfError is logged without a traceback; anything else is a bug, so it gets one.
             ctx.error("extract.fail", f"{ext.name} couldn't read the PDF", exc_info=not isinstance(exc, PdfError),
-                      extractor=ext.name, error=f"{type(exc).__name__}: {exc}")
+                      extractor=ext.name)
             failed.append(ext.name)
             continue
         ms = (time.perf_counter() - started) * 1000

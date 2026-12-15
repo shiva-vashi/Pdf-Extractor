@@ -59,9 +59,8 @@ class DocxSettings:
 
 
 @dataclass(frozen=True)
-class PdfSettings:
-    enabled: bool  # write <book_id>/<book_id>.pdf from combined.txt, page per page (also writes combined.txt)
-    fonts_dir: Path | None  # where pala*.ttf and Nirmala.ttc are; None means Windows' font folder
+class HtmlSettings:
+    enabled: bool  # write <book_id>/<book_id>.html from combined.txt, printable to PDF (also writes combined.txt)
 
 
 @dataclass(frozen=True)
@@ -70,13 +69,14 @@ class Settings:
     output_dir: Path
     log_dir: Path
     min_text_chars: int
+    progress_log_percent: float  # log book.progress every this percent of a book's pages; 0 turns it off
     workers: int  # processes an extractor may use for one book; 0 in the config means one per CPU core
     extractors: tuple[str, ...]
     scoring: ScoringSettings
     ocr: OcrSettings
     combine: CombineSettings
     docx: DocxSettings
-    pdf: PdfSettings
+    html: HtmlSettings
     llm: LlmSettings
     root: Path = field(default=ROOT, repr=False)
 
@@ -96,8 +96,8 @@ class Settings:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
-        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "ocr",
-                    "combine", "docx", "pdf", "llm")
+        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "progress_log_percent", "workers",
+                    "extractors", "scoring", "ocr", "combine", "docx", "html", "llm")
         missing = [k for k in required if k not in data]
         if missing:
             raise ConfigError(f"config is missing: {', '.join(missing)}")
@@ -114,13 +114,14 @@ class Settings:
             output_dir=_path(data["output_dir"], base),
             log_dir=_path(data["log_dir"], base),
             min_text_chars=min_chars,
+            progress_log_percent=_progress_percent(data["progress_log_percent"]),
             workers=_workers(data["workers"]),
             extractors=extractors,
             scoring=scoring,
             ocr=_ocr(data["ocr"], base),
             combine=_combine(data["combine"]),
             docx=_docx(data["docx"]),
-            pdf=_pdf(data["pdf"], base),
+            html=_html(data["html"]),
             llm=llm,
             root=base,
         )
@@ -148,6 +149,13 @@ def _workers(value: Any) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise ConfigError("workers must be a whole number, 0 (one per CPU core) or more")
     return value or (os.cpu_count() or 1)
+
+
+def _progress_percent(value: Any) -> float:
+    """progress_log_percent: how often a book's progress is logged, in percent of its pages; 0 turns it off."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 <= value <= 100:
+        raise ConfigError("progress_log_percent must be a number from 0 (off) to 100")
+    return float(value)
 
 
 def _optional_path(value: Any, base: Path) -> Path | None:
@@ -232,16 +240,13 @@ def _docx(value: Any) -> DocxSettings:
     return DocxSettings(enabled=enabled)
 
 
-def _pdf(value: Any, base: Path) -> PdfSettings:
+def _html(value: Any) -> HtmlSettings:
     if not isinstance(value, dict):
-        raise ConfigError("pdf must be an object")
+        raise ConfigError("html must be an object")
     enabled = value.get("enabled")
     if not isinstance(enabled, bool):
-        raise ConfigError("pdf.enabled must be true or false")
-    fonts_dir = value.get("fonts_dir")
-    if fonts_dir is not None and (not isinstance(fonts_dir, str) or not fonts_dir.strip()):
-        raise ConfigError("pdf.fonts_dir must be a folder path or null")
-    return PdfSettings(enabled=enabled, fonts_dir=_path(fonts_dir, base) if fonts_dir is not None else None)
+        raise ConfigError("html.enabled must be true or false")
+    return HtmlSettings(enabled=enabled)
 
 
 def _llm(value: Any) -> LlmSettings:

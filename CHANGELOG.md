@@ -4,11 +4,71 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+- `progress_log_percent` in `config.json` (5 by default): each book logs `book.progress` every that percent of its
+  pages written, and when its last page is, with the time so far and, while OCR runs, an estimate of the time left.
+  It goes to the console, `automation.log` and `events.jsonl`. `0` turns it off. It replaces `ocr.progress`, which
+  was logged about every 5% of the OCR pages only. Add the key to any config of your own, since every key is
+  required.
+- OCR language files download themselves: the first time a run needs OCR, each `<language>.traineddata` missing
+  from `ocr.tessdata_dir` is fetched from the official `tessdata_best` repository (logged as `ocr.download`).
+  Nothing to set up by hand; offline, put the files there yourself. A folder named only by `TESSDATA_PREFIX` is
+  never written to.
+- `html.enabled` / `--html` / `--html-only`: each book as `<book_id>.html`, set from the same plan as the Word
+  file, one printed page per book page. Print it from any browser (Save as PDF) to get the book's PDF, with
+  correctly shaped Devanagari and no package at all.
+  It follows the printed page: page numbers on the outer edge, verses with italic transliteration and
+  translation, indented prose, the contents as a table with its verses column, and each page tightened in the
+  browser until its text fits.
+
+### Removed
+- The app's own PDF writer (`pdf.enabled`, `--pdf`, `--no-pdf`, `--pdf-only`, `pdf.fonts_dir`, log events
+  `pdf.done` / `pdf.fail`) and its dependencies fpdf2 and uharfbuzz (which has no Windows on ARM build). Print the
+  HTML from a browser instead. A `pdf` section left in a config is ignored.
+
 ### Changed
+- CI uses the organization's shared workflows ([shiva-vashi/shared-workflows](https://github.com/shiva-vashi/shared-workflows),
+  pinned at `@v1`): Workflow Lint (actionlint), Dependency audit (pip-audit, report only), CodeQL, Dependency
+  Review, Enforce Branch Rule, Version Bump, Dependabot Auto-Merge, Create Pull Request and Pull Request Body
+  are new short callers. Build and Test stays in this repository, since the shared one installs every
+  dependency on Ubuntu, checks formatting and runs strict mypy, which don't fit the Windows, dev-group-only run
+  here; Scorecard stays too. Pull requests into `main` now also need `branch-rule / Source must be stage` and
+  `version-bump / Version bumped`; `All tests` is still required on both branches. The version is now `1.0.0`
+  (was `0.1.0`, the same as `main`), and the pull request template has the `## What and why` heading and the
+  checks list the shared workflows fill in. See [CONTRIBUTING.md](CONTRIBUTING.md#workflows).
+- `events.jsonl` now matches the index template shared by every app (Metrics-Nest), so the events can be indexed
+  next to the others. Documents are nested ECS objects with unset fields left out; `event.duration` is in
+  nanoseconds (it was milliseconds); `event.dataset`, `event.start` / `event.end`, `log.logger`, `host.name`,
+  `service.version` (the git commit) and `app.schema` are new; failures carry `error.type`, `error.code`,
+  `error.message` and `app.retryable`. The book ID moved from `app.book_id` to `trace.id`, the page from
+  `app.page` to the first metadata slot, and `app.metadata` to the slots `app.metadataKey1Name/Value` …
+  `app.metadataKey10Name/Value`. A copy of the template is in `tests/data`, and a test checks every field
+  against it. See [Logging](docs/operations/logging.md).
+- `run.end` is now `run.finish`, as in the other apps.
+- `automation.log` and `events.jsonl` rotate at midnight and are kept for 90 days; they used to grow forever.
+- A failure's error text is no longer repeated as an `error` detail; it is in `error.message`.
+- `event.outcome` is only ever `success` or `failure`, the ECS values. `llm.fallback` is `failure` (still a
+  WARNING) with `error.*`; `combine.gaps`, `book.no_text` and `page.no_text` are `success`. They used to be
+  `fallback`.
+- The environment is managed with [uv](https://docs.astral.sh/uv/) (install it once: `winget install astral-sh.uv`).
+  Dependencies live in `pyproject.toml` (runtime under `[project] dependencies`, tools in the `dev` dependency
+  group) and exact versions in `uv.lock`, at the same versions as before. `run.ps1` / `run.sh` run `uv run`,
+  which creates or updates `.venv` itself; on Windows on ARM `run.ps1` asks uv for an x64 Python. CI installs
+  with `uv sync --locked --only-group dev`, Dependabot updates `uv.lock`, and the VS Code **Set up environment**
+  task runs `uv sync`. Removed: `requirements.txt`, `requirements-dev.txt`, `constraints.txt`,
+  `scripts/freeze_constraints.py` and `scripts/setup-env.ps1` / `setup-env.sh` (use `uv sync`, `uv add`,
+  `uv lock`; see [Environment](docs/guides/environment.md)).
+- `config.json` keeps everything under `.output/` (gitignored) by default: `pdfs` (`input_dir`, was `null`), the
+  books (`output_dir`, was `output/books`), `logs` (was `logs`) and `tessdata` (`ocr.tessdata_dir`, was `null`).
+- Python 3.14 or newer is required (was 3.11). `setup-env` rebuilds a `.venv` made with an older Python; mypy
+  and ruff check against 3.14.
+- Windows on ARM: `setup-env.ps1` (and so `run.ps1` / `run.bat`) builds `.venv` from an x64 Python, which
+  Windows runs under emulation, because PyMuPDF and tesserocr publish no Windows ARM64 builds. It finds one
+  through `py`, and rebuilds an existing ARM64 `.venv`. See [Environment](docs/guides/environment.md#windows-on-arm).
 - The code is now the `pdf_extractor` package under `src/`, in layered folders (`cli`, `services`, `pipeline`,
   `storage`, `publishing`, `config`, ...); the project root keeps only `main.py`, config, scripts and docs.
   `main.py` only reads the command line and calls `tasks.py`, which holds the two tasks (extract, rebuild
-  outputs) and wires their dependencies. The combined text, Word file and PDF are pluggable `BookOutput` steps.
+  outputs) and wires their dependencies. The combined text, Word file and HTML are pluggable `BookOutput` steps.
   `python main.py` and the run scripts work as before; `python -m pdf_extractor` works with `src` on the path.
   Behavior, output and log events are unchanged. See [docs/architecture/overview.md](docs/architecture/overview.md).
 - `pytest.ini`, `mypy.ini`, `ruff.toml` and `.coveragerc` are merged into `pyproject.toml`.
@@ -31,11 +91,19 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   Windows, Linux and macOS.
 - Config paths expand `~` as well as environment variables.
 - `constraints.txt` pins exact versions of every dependency (`scripts/freeze_constraints.py` regenerates it).
-- CI runs on Windows with Python 3.11 and 3.14 (Ubuntu and macOS are in the workflow, commented out). The
+- CI runs on Windows with Python 3.14 (Ubuntu and macOS are in the workflow, commented out). The
   required check is now `All tests`.
 - `run.ps1` and `scripts/setup-env.ps1` also work in PowerShell 7 on Linux and macOS.
 
 ### Fixed
+- OCR moved the hanging labels of a list ((a), (b), ... or 1., 2., ...) and the page number into the middle of
+  the page, away from their items, or dropped them. Such a
+  page, recognised from its text or from Tesseract's layout, is now read again as a single column, and that
+  reading is kept when more items start with their label or fewer labels stand alone. Other pages read as before.
+- List items in the Word file and HTML are set as in print: the label hangs in a gutter and the item's lines,
+  justified, line up after it (new paragraph role `list_item`). A page's only "17. ..." paragraph stays a verse's
+  translation. A transliteration whose last line OCR set apart is still followed by its translation, and a
+  paragraph with one line twice as long (a hyphenated word joined over the line end) still flows as prose.
 - A run crashed, skipping the remaining books, when a book name outside the console code page (Devanagari, for
   example) was printed while output was redirected (Task Scheduler, `> file`). The console is now UTF-8.
 - Two PDFs that map to the same book folder (`My Book.pdf` and `My_Book.pdf`, or names differing only in case)
@@ -47,16 +115,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   request (`CONTRIBUTING.md`).
 
 ### Added
-- Optional PDF: `<book_id>/<book_id>.pdf`, the combined text set like the Word file (same page sizes, fonts,
-  headings, justified prose, running headers and page numbers), with contents entries linked to their chapters
-  and chapters as bookmarks in the outline. Drawn by the app with fpdf2 (LGPL-3.0) and uharfbuzz (Apache-2.0)
-  for Devanagari shaping, both new dependencies installed in `.venv`; fonts from Windows' font folder or
-  `pdf.fonts_dir`. Every line is measured with the real font, so pages fill evenly and stay one per book page.
-  Turned on by `pdf.enabled` (off by default; turns the combined text on too) or `--pdf`, off for one run with
-  `--no-pdf`; `--pdf-only` rebuilds it from the existing `combined.txt`. Log events `pdf.done`, `pdf.fail`.
-  About 35 seconds for a 750-page book.
 - `book_style.py`: how a book is set (fonts, sizes, spacing, alignment, header and footer, each page's size),
-  shared by the Word file and the PDF. Moved out of `docx_book.py` without changing the Word file.
+  shared by the Word file and the HTML. Moved out of `docx_book.py` without changing the Word file.
 - The Word file is set like a printed book. Contents entries link to their chapters, with dotted leaders to
   right-aligned page numbers. Chapter headings are bold and centred in Word's Heading 1 style (Heading 2 for
   lettered sub-entries), so they show in the navigation pane and become PDF bookmarks. Prose is justified (its
@@ -89,8 +149,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `input_dir` setting: the folder of PDFs to read when the command line names none, so `.\run.ps1` with no
   path processes every PDF in it. `null` in `config.json`; set it per machine in `config.local.json`. A path
   given on the command line still wins. No path and no `input_dir` is a usage error (exit code 2).
-- `SECURITY.md` (private reporting through GitHub security advisories), bug and feature issue forms with
-  blank issues turned off, and an OpenSSF Scorecard workflow (`scorecard.yml`, weekly and on pushes to `main`,
+- Bug and feature issue forms with blank issues turned off (vulnerabilities go through the organization's
+  security policy, private reporting through GitHub security advisories), and an OpenSSF Scorecard workflow (`scorecard.yml`, weekly and on pushes to `main`,
   results in code scanning). README shows build, Scorecard and license badges.
 - Dependabot sends all weekly version updates (pip and GitHub Actions) as one grouped pull request to `stage`,
   instead of one pull request per package.

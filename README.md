@@ -8,19 +8,21 @@ Extracts the text layer of PDF books, one JSON file per page. Every enabled extr
 candidates are normalized and scored, and the highest-scoring one wins. An optional local LLM (Ollama) can choose
 among the candidates; it never rewrites text.
 
-Optionally, each book is also written as one combined text file, an editable Word file and a PDF, both set
-like a printed book with linked contents and chapter bookmarks (`combine`, `docx` and `pdf` in the config).
+Optionally, each book is also written as one combined text file, an editable Word file, and an HTML file set
+like the printed book with linked contents, which any browser prints to PDF (`combine`, `docx` and `html` in the
+config).
 
 Pages without a text layer (scanned books) are read with OCR: Tesseract, bundled in `.venv` through `tesserocr`, with
-English/IAST (`Latin`) and Sanskrit (`Devanagari`) models. Only the language files live outside the project; see
-[OCR](docs/guides/ocr.md).
+English/IAST (`Latin`) and Sanskrit (`Devanagari`) models. The language files are downloaded into
+`.output/tessdata` the first time OCR needs them; see [OCR](docs/guides/ocr.md).
 
-> Last updated: 2026-12-10
+> Last updated: 2026-12-11
 
 ## Quick start
 
-`run.ps1` (or `run.bat` from cmd or Task Scheduler) runs the app in the project's own `.venv`. It creates the
-environment on first use and reinstalls packages only when `requirements.txt` changes, so use it for every run:
+Install [uv](https://docs.astral.sh/uv/) once (`winget install astral-sh.uv`). `run.ps1` (or `run.bat` from cmd or
+Task Scheduler) runs the app with uv in the project's own `.venv`. uv creates the environment on first use and
+updates packages only when `uv.lock` changes, so use it for every run:
 
 ```powershell
 .\run.ps1                                          # every PDF in input_dir (set in config.local.json)
@@ -32,8 +34,8 @@ environment on first use and reinstalls packages only when `requirements.txt` ch
 To prepare or repair the environment on its own, see [docs/guides/environment.md](docs/guides/environment.md):
 
 ```powershell
-.\scripts\setup-env.ps1 -Dev                       # plus pytest, ruff, mypy
-.\.venv\Scripts\python -m pytest tests
+uv sync                                            # runtime packages plus pytest, ruff, mypy
+uv run pytest tests
 ```
 
 Tests need no PDF libraries and no LLM server.
@@ -49,7 +51,8 @@ Work goes to `stage` through pull requests, and `stage` is promoted to `main`. S
 
 ## Security
 
-Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+Report vulnerabilities privately; see the organization's
+[security policy](https://github.com/shiva-vashi/.github/blob/main/SECURITY.md).
 
 ## Changelog
 

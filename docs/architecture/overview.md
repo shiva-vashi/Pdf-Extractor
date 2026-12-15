@@ -1,6 +1,6 @@
 # Architecture overview
 
-> [Docs](../INDEX.md) › Architecture · Last updated: 2026-12-10
+> [Docs](../INDEX.md) › Architecture · Last updated: 2026-12-15
 
 ```text
 main.py                     launcher: puts src/ on the path and calls pdf_extractor.main
@@ -22,7 +22,10 @@ src/pdf_extractor/
   storage/                  layout.py (book folder, page and manifest paths and writes), combine.py (combined.txt)
   publishing/               book_structure.py (contents, headings, running headers, page numbers),
                             book_style.py (how the book is set, shared by both outputs),
-                            docx_book.py (.docx from the plan), pdf_book.py (.pdf from the plan, fpdf2 + HarfBuzz)
+                            docx_book.py (.docx from the plan), html_book.py (.html from the plan,
+                            printed to PDF by any browser), page_roles.py (printed-page conventions: verse,
+                            transliteration, translation, list items, indents, outer-edge page numbers,
+                            contents columns)
   core/                     events.py (LogContext, ECS JSON), types.py, protocols.py, exceptions.py
   utilities/                files.py (safe names, JSON read, atomic writes), text.py (page ranges, char counts)
 tests/                      unit tests and shared fakes (support.py)
@@ -45,19 +48,20 @@ Tasks receive their extractors, OCR engine, LLM chooser, outputs and reporter th
    book into page ranges read by `workers` processes in parallel.
 3. For each page: normalize, score, check the text layer, check for a conflict and optionally ask the LLM.
 4. Pages that need no OCR are written. The pages without a text layer are then OCR'd across `workers`
-   processes (each loads the models once), and each `pages/page-NNNN.json` is written as soon as its page is read, with
-   progress logged. OCR text that clears `min_text_chars` becomes the page's winner (`method: ocr`).
+   processes (each loads the models once), and each `pages/page-NNNN.json` is written as soon as its page is read. The
+   book's progress is logged every `progress_log_percent` percent of its pages written (`book.progress`). OCR text that clears `min_text_chars` becomes the page's winner (`method: ocr`).
 5. The manifest is written, and the book summary is logged and printed.
 6. When `combine.enabled` (or `--combine`) is on, `combined.txt` is rebuilt from the page files on disk, not
    from memory, so `--combine-only` produces the same file without extracting again.
 7. When `docx.enabled` (or `--docx`) is on, `combined.txt` is split back into pages and written into
    `<book_id>.docx`, one Word page per book page at the PDF's page sizes. `--docx-only` does this alone from the
    existing `combined.txt`, so edits made to it carry over.
-8. When `pdf.enabled` (or `--pdf`) is on, the same plan is drawn as `<book_id>.pdf` (`--pdf-only` alone).
-   `book_structure` finds what each paragraph is, `book_style.plan_book` sets each page, and `docx_book` and
-   `pdf_book` only write that plan in their format, so a style change reaches both.
-9. `--combine-only`, `--docx-only` and `--pdf-only` run `RebuildOutputsTask` instead of steps 2-5: the same
-   outputs, from the files an earlier run wrote.
+8. `book_structure` finds what each paragraph is, `book_style.plan_book` sets each page, and `docx_book` and
+   `html_book` only write that plan in their format, so a style change reaches both.
+9. When `html.enabled` (or `--html`) is on, the same plan is written as `<book_id>.html`, which a browser prints
+   to PDF, shaping Devanagari itself (`--html-only` alone). The app has no PDF writer of its own.
+10. `--combine-only`, `--docx-only` and `--html-only` run `RebuildOutputsTask` instead of steps 2-5: the same
+    outputs, from the files an earlier run wrote.
 
 ## Seams
 

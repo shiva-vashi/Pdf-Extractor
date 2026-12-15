@@ -1,5 +1,5 @@
 {
-  // Use the project's own environment, the one run.ps1 and setup-env keep current.
+  // Use the project's own environment, the one uv sync and run.ps1 keep current.
   // Linux and macOS: VS Code finds .venv/bin/python on its own; pick it with "Python: Select Interpreter".
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
   "python.terminal.activateEnvironment": true,

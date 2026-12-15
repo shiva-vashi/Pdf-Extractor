@@ -8,11 +8,10 @@
   "tasks": [
     {
       "label": "Set up environment",
-      "detail": "Create or update .venv with the runtime and dev packages",
-      "type": "shell",
-      "windows": { "command": "${workspaceFolder}\\scripts\\setup-env.ps1 -Dev" },
-      "linux": { "command": "${workspaceFolder}/scripts/setup-env.sh --dev" },
-      "osx": { "command": "${workspaceFolder}/scripts/setup-env.sh --dev" },
+      "detail": "uv sync: create or update .venv with the runtime and dev packages from uv.lock",
+      "type": "process",
+      "command": "uv",
+      "args": ["sync"],
       "problemMatcher": []
     },
     {

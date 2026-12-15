@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from pdf_extractor.pipeline.summary import BookSummary
     from pdf_extractor.publishing.docx_book import DocxResult
-    from pdf_extractor.publishing.pdf_book import PdfResult
+    from pdf_extractor.publishing.html_book import HtmlResult
     from pdf_extractor.storage.combine import Combined
 
 
@@ -18,4 +18,4 @@ class Reporter(Protocol):
 
     def docx_written(self, book_id: str, result: DocxResult) -> None: ...
 
-    def pdf_written(self, book_id: str, result: PdfResult) -> None: ...
+    def html_written(self, book_id: str, result: HtmlResult) -> None: ...
