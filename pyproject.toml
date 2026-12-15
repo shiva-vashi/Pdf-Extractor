@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pdf-extractor"
-version = "0.1.0"
+version = "1.0.0"
 description = "Extracts the text layer of PDF books, one JSON file per page."
 readme = "README.md"
 license = "MIT"

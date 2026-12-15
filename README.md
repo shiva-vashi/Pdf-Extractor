@@ -51,7 +51,8 @@ Work goes to `stage` through pull requests, and `stage` is promoted to `main`. S
 
 ## Security
 
-Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+Report vulnerabilities privately; see the organization's
+[security policy](https://github.com/shiva-vashi/.github/blob/main/SECURITY.md).
 
 ## Changelog
 

@@ -27,6 +27,15 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   HTML from a browser instead. A `pdf` section left in a config is ignored.
 
 ### Changed
+- CI uses the organization's shared workflows ([shiva-vashi/shared-workflows](https://github.com/shiva-vashi/shared-workflows),
+  pinned at `@v1`): Workflow Lint (actionlint), Dependency audit (pip-audit, report only), CodeQL, Dependency
+  Review, Enforce Branch Rule, Version Bump, Dependabot Auto-Merge, Create Pull Request and Pull Request Body
+  are new short callers. Build and Test stays in this repository, since the shared one installs every
+  dependency on Ubuntu, checks formatting and runs strict mypy, which don't fit the Windows, dev-group-only run
+  here; Scorecard stays too. Pull requests into `main` now also need `branch-rule / Source must be stage` and
+  `version-bump / Version bumped`; `All tests` is still required on both branches. The version is now `1.0.0`
+  (was `0.1.0`, the same as `main`), and the pull request template has the `## What and why` heading and the
+  checks list the shared workflows fill in. See [CONTRIBUTING.md](CONTRIBUTING.md#workflows).
 - `events.jsonl` now matches the index template shared by every app (Metrics-Nest), so the events can be indexed
   next to the others. Documents are nested ECS objects with unset fields left out; `event.duration` is in
   nanoseconds (it was milliseconds); `event.dataset`, `event.start` / `event.end`, `log.logger`, `host.name`,
@@ -140,8 +149,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `input_dir` setting: the folder of PDFs to read when the command line names none, so `.\run.ps1` with no
   path processes every PDF in it. `null` in `config.json`; set it per machine in `config.local.json`. A path
   given on the command line still wins. No path and no `input_dir` is a usage error (exit code 2).
-- `SECURITY.md` (private reporting through GitHub security advisories), bug and feature issue forms with
-  blank issues turned off, and an OpenSSF Scorecard workflow (`scorecard.yml`, weekly and on pushes to `main`,
+- Bug and feature issue forms with blank issues turned off (vulnerabilities go through the organization's
+  security policy, private reporting through GitHub security advisories), and an OpenSSF Scorecard workflow (`scorecard.yml`, weekly and on pushes to `main`,
   results in code scanning). README shows build, Scorecard and license badges.
 - Dependabot sends all weekly version updates (pip and GitHub Actions) as one grouped pull request to `stage`,
   instead of one pull request per package.
