@@ -69,6 +69,7 @@ class Settings:
     output_dir: Path
     log_dir: Path
     min_text_chars: int
+    progress_log_percent: float  # log book.progress every this percent of a book's pages; 0 turns it off
     workers: int  # processes an extractor may use for one book; 0 in the config means one per CPU core
     extractors: tuple[str, ...]
     scoring: ScoringSettings
@@ -95,8 +96,8 @@ class Settings:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], base: Path) -> Settings:
-        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "workers", "extractors", "scoring", "ocr",
-                    "combine", "docx", "html", "llm")
+        required = ("input_dir", "output_dir", "log_dir", "min_text_chars", "progress_log_percent", "workers",
+                    "extractors", "scoring", "ocr", "combine", "docx", "html", "llm")
         missing = [k for k in required if k not in data]
         if missing:
             raise ConfigError(f"config is missing: {', '.join(missing)}")
@@ -113,6 +114,7 @@ class Settings:
             output_dir=_path(data["output_dir"], base),
             log_dir=_path(data["log_dir"], base),
             min_text_chars=min_chars,
+            progress_log_percent=_progress_percent(data["progress_log_percent"]),
             workers=_workers(data["workers"]),
             extractors=extractors,
             scoring=scoring,
@@ -147,6 +149,13 @@ def _workers(value: Any) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise ConfigError("workers must be a whole number, 0 (one per CPU core) or more")
     return value or (os.cpu_count() or 1)
+
+
+def _progress_percent(value: Any) -> float:
+    """progress_log_percent: how often a book's progress is logged, in percent of its pages; 0 turns it off."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 <= value <= 100:
+        raise ConfigError("progress_log_percent must be a number from 0 (off) to 100")
+    return float(value)
 
 
 def _optional_path(value: Any, base: Path) -> Path | None:

@@ -131,13 +131,27 @@ class ProcessBookTests(unittest.TestCase):
         self.assertEqual(self.read_page("Gita_Bhashya", 2)["method"], "ocr")
         self.assertEqual(self.read_page("Gita_Bhashya", 3)["flags"], [FLAG_NO_TEXT, "ocr_deferred"])
 
-    def test_ocr_progress_is_logged(self) -> None:
+    def test_book_progress_is_logged_as_pages_are_written_through_ocr(self) -> None:
         ocr = FakeOcr(default=OcrPage(text=long_text(), confidence=0.9))
+
         with self.assertLogs("pdf_extractor", level="INFO") as logs:
-            process_book(self.pdf, self.settings(), self.scanned(), None, context(), ocr=ocr)
+            process_book(self.pdf, self.settings(progress_log_percent=50), self.scanned(), None, context(), ocr=ocr)
+
         messages = [r.getMessage() for r in logs.records]
         self.assertTrue(any(m.startswith("OCR of 2 page(s)") for m in messages))
-        self.assertTrue(any(m.startswith("OCR 2 of 2 pages") for m in messages))
+        progress = [m for m in messages if m.startswith("Gita_Bhashya: ")]
+        self.assertEqual(len(progress), 2)
+        self.assertTrue(progress[0].startswith("Gita_Bhashya: 2 of 3 pages (67%)"))
+        self.assertIn("left", progress[0])  # one OCR page done, one to go
+        self.assertTrue(progress[1].startswith("Gita_Bhashya: 3 of 3 pages (100%)"))
+
+    def test_book_progress_is_off_at_zero_percent(self) -> None:
+        ocr = FakeOcr(default=OcrPage(text=long_text(), confidence=0.9))
+
+        with self.assertLogs("pdf_extractor", level="INFO") as logs:
+            process_book(self.pdf, self.settings(progress_log_percent=0), self.scanned(), None, context(), ocr=ocr)
+
+        self.assertFalse(any(getattr(r, "event", {}).get("action") == "book.progress" for r in logs.records))
 
     def test_pages_with_a_text_layer_never_go_to_ocr(self) -> None:
         ocr = FakeOcr(default=OcrPage(text=long_text(), confidence=0.9))

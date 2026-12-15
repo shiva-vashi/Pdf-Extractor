@@ -82,6 +82,7 @@ def settings_for(root: Path, **overrides: Any) -> Settings:
         "output_dir": "out",
         "log_dir": "logs",
         "min_text_chars": 20,
+        "progress_log_percent": 0,
         "workers": 1,
         "extractors": {"enabled": ["pymupdf", "pdfplumber"]},
         "scoring": {"weights": dict(WEIGHTS), "conflict_threshold": 0.95},

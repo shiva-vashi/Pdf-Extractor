@@ -207,6 +207,19 @@ class SettingsLoadTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             Settings.load(root=self.root)
 
+    def test_progress_log_percent_loads_and_is_validated(self) -> None:
+        self.write("config.json", base_config())
+        self.assertEqual(Settings.load(root=self.root).progress_log_percent, 5.0)
+        for good in (0, 2.5, 100):
+            with self.subTest(value=good):
+                self.write("config.json", {**base_config(), "progress_log_percent": good})
+                self.assertEqual(Settings.load(root=self.root).progress_log_percent, float(good))
+        for bad in (-1, 101, True, "5", None):
+            with self.subTest(value=bad):
+                self.write("config.json", {**base_config(), "progress_log_percent": bad})
+                with self.assertRaisesRegex(ConfigError, "progress_log_percent"):
+                    Settings.load(root=self.root)
+
     def test_config_json_that_is_not_an_object_is_rejected(self) -> None:
         (self.root / "config.json").write_text("[1, 2]", encoding="utf-8")
         with self.assertRaises(ConfigError):

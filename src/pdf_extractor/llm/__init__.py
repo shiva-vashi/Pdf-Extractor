@@ -29,18 +29,18 @@ def choose_candidate(chooser: LlmChooser, candidates: list[Candidate], ctx: LogC
     try:
         choice = chooser.choose(candidates)
     except LlmError as exc:
-        ctx.warning("llm.fallback", "LLM failed; keeping the top score", "fallback", reason=str(exc),
+        ctx.warning("llm.fallback", "LLM failed; keeping the top score", "failure",
                     provider=chooser.provider, model=chooser.model)
         return LlmChoice(chooser.provider, chooser.model, None, f"error: {exc}")
     except Exception as exc:
         # A bug in a provider must not stop the book. It is logged with its traceback and falls back the same way.
         ctx.error("llm.fallback", "LLM crashed; keeping the top score", exc_info=True,
-                  provider=chooser.provider, model=chooser.model, error=f"{type(exc).__name__}: {exc}")
+                  provider=chooser.provider, model=chooser.model)
         return LlmChoice(chooser.provider, chooser.model, None, f"crash: {type(exc).__name__}")
     ms = (time.perf_counter() - started) * 1000
     ctx.info("llm.choose", "LLM choice", "success", duration_ms=ms, provider=chooser.provider,
              model=chooser.model, choice=choice, candidates=len(candidates))
     if choice not in ids:
-        ctx.warning("llm.fallback", "LLM chose an unknown ID; keeping the top score", "fallback", choice=choice)
+        ctx.warning("llm.fallback", "LLM chose an unknown ID; keeping the top score", "failure", choice=choice)
         return LlmChoice(chooser.provider, chooser.model, None, f"unknown id: {choice}")
     return LlmChoice(chooser.provider, chooser.model, choice)

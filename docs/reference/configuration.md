@@ -1,6 +1,6 @@
 # Configuration
 
-> [Docs](../INDEX.md) › Reference › Configuration · Last updated: 2026-12-10
+> [Docs](../INDEX.md) › Reference › Configuration · Last updated: 2026-12-15
 
 `config.json` holds the defaults and is committed. `config.local.json` (gitignored) holds machine paths and is read on
 top of it: it may override any key, one at a time. Every key in `config.json` is required.
@@ -11,6 +11,7 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
   "output_dir": ".output",
   "log_dir": ".output/logs",
   "min_text_chars": 20,
+  "progress_log_percent": 5,
   "workers": 0,
   "extractors": { "enabled": ["pymupdf", "pdfplumber", "pypdf"] },
   "scoring": {
@@ -51,6 +52,7 @@ top of it: it may override any key, one at a time. Every key in `config.json` is
 | `log_dir` | Where `automation.log` and `events.jsonl` go. |
 | `workers` | How many processes pdfplumber, the slowest extractor, may use for one book: the book is split into page ranges read in parallel. `0` means one per CPU core; `1` turns it off. Books shorter than 8 pages per worker use fewer. |
 | `min_text_chars` | A page with fewer non-whitespace characters than this has no text layer. |
+| `progress_log_percent` | How often each book's progress is logged (`book.progress`, in the console, `automation.log` and `events.jsonl`), in percent of its pages written: `5` logs a line every 5% and one when the last page is written. A number from 0 to 100; `0` turns it off. During OCR the line also estimates the time left. |
 | `extractors.enabled` | Which extractors run, in tie-break order. Known names: `pymupdf`, `pdfplumber`, `pypdf`. No duplicates. |
 | `scoring.weights` | Weights for `script_validity`, `completeness` and `agreement`. They must be 0 or more and not all 0. They are normalized to sum to 1. |
 | `scoring.conflict_threshold` | From 0 to 1. Below this pairwise similarity the page counts as a conflict. |

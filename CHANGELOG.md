@@ -5,6 +5,11 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- `progress_log_percent` in `config.json` (5 by default): each book logs `book.progress` every that percent of its
+  pages written, and when its last page is, with the time so far and, while OCR runs, an estimate of the time left.
+  It goes to the console, `automation.log` and `events.jsonl`. `0` turns it off. It replaces `ocr.progress`, which
+  was logged about every 5% of the OCR pages only. Add the key to any config of your own, since every key is
+  required.
 - OCR language files download themselves: the first time a run needs OCR, each `<language>.traineddata` missing
   from `ocr.tessdata_dir` is fetched from the official `tessdata_best` repository (logged as `ocr.download`).
   Nothing to set up by hand; offline, put the files there yourself. A folder named only by `TESSDATA_PREFIX` is
@@ -22,6 +27,20 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   HTML from a browser instead. A `pdf` section left in a config is ignored.
 
 ### Changed
+- `events.jsonl` now matches the index template shared by every app (Metrics-Nest), so the events can be indexed
+  next to the others. Documents are nested ECS objects with unset fields left out; `event.duration` is in
+  nanoseconds (it was milliseconds); `event.dataset`, `event.start` / `event.end`, `log.logger`, `host.name`,
+  `service.version` (the git commit) and `app.schema` are new; failures carry `error.type`, `error.code`,
+  `error.message` and `app.retryable`. The book ID moved from `app.book_id` to `trace.id`, the page from
+  `app.page` to the first metadata slot, and `app.metadata` to the slots `app.metadataKey1Name/Value` …
+  `app.metadataKey10Name/Value`. A copy of the template is in `tests/data`, and a test checks every field
+  against it. See [Logging](docs/operations/logging.md).
+- `run.end` is now `run.finish`, as in the other apps.
+- `automation.log` and `events.jsonl` rotate at midnight and are kept for 90 days; they used to grow forever.
+- A failure's error text is no longer repeated as an `error` detail; it is in `error.message`.
+- `event.outcome` is only ever `success` or `failure`, the ECS values. `llm.fallback` is `failure` (still a
+  WARNING) with `error.*`; `combine.gaps`, `book.no_text` and `page.no_text` are `success`. They used to be
+  `fallback`.
 - The environment is managed with [uv](https://docs.astral.sh/uv/) (install it once: `winget install astral-sh.uv`).
   Dependencies live in `pyproject.toml` (runtime under `[project] dependencies`, tools in the `dev` dependency
   group) and exact versions in `uv.lock`, at the same versions as before. `run.ps1` / `run.sh` run `uv run`,

@@ -30,6 +30,7 @@ class CliTests(unittest.TestCase):
         self.config = self.root / "config.json"
         self.config.write_text(json.dumps({
             "input_dir": None, "output_dir": "out", "log_dir": "logs", "min_text_chars": 20, "workers": 1,
+            "progress_log_percent": 0,
             "extractors": {"enabled": ["pymupdf", "pdfplumber"]},
             "scoring": {"weights": {"script_validity": 0.4, "completeness": 0.3, "agreement": 0.3},
                         "conflict_threshold": 0.95},
@@ -102,7 +103,7 @@ class CliTests(unittest.TestCase):
 
     def events(self) -> list[str]:
         lines = (self.root / "logs" / "events.jsonl").read_text("utf-8").splitlines()
-        return [json.loads(line)["event.action"] for line in lines]
+        return [json.loads(line)["event"]["action"] for line in lines]
 
     def combined(self, book: str = "one") -> Path:
         return self.root / "out" / book / "combined.txt"

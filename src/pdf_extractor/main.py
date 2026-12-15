@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         ctx.error("run.crash", "the run crashed", exc_info=True)
         return ExitCode.FAILED
     finally:
-        ctx.info("run.end", "run finished")
+        ctx.info("run.finish", "run finished")
         shutdown_logging()
 
 

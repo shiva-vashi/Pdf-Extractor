@@ -71,8 +71,7 @@ class CombinedTextOutput:
         try:
             result = combine_book(book.folder)
         except (PdfError, OSError) as exc:
-            bctx.error("combine.fail", f"couldn't write the combined text: {exc}",
-                       error=f"{type(exc).__name__}: {exc}")
+            bctx.error("combine.fail", f"couldn't write the combined text: {exc}")
             return False
         bctx.info("combine.done", f"combined text of {result.pages} pages written", "success",
                   output=str(result.path), pages=result.pages, text_pages=result.text_pages,
@@ -80,7 +79,7 @@ class CombinedTextOutput:
                   unreadable_pages=len(result.unreadable_pages))
         if result.missing_pages or result.unreadable_pages:
             bctx.warning("combine.gaps", "pages without a usable page file are marked in the combined text",
-                         "fallback", missing=page_ranges_text(result.missing_pages),
+                         "success", missing=page_ranges_text(result.missing_pages),
                          unreadable=page_ranges_text(result.unreadable_pages))
         self._reporter.combined_written(book.book_id, result)
         return True
@@ -104,7 +103,7 @@ class WordFileOutput:
         try:
             result = self._write_docx(book.folder, book.book_id, self._page_sizes(book.pdf))
         except PdfError as exc:
-            bctx.error("docx.fail", str(exc), error=str(exc))
+            bctx.error("docx.fail", str(exc))
             return False
         bctx.info("docx.done", f"Word file of {result.pages} pages written", "success",
                   duration_ms=(time.perf_counter() - started) * 1000, output=str(result.path), pages=result.pages,
@@ -133,7 +132,7 @@ class HtmlFileOutput:
         try:
             result = self._write_html(book.folder, book.book_id, self._page_sizes(book.pdf))
         except PdfError as exc:
-            bctx.error("html.fail", str(exc), error=str(exc))
+            bctx.error("html.fail", str(exc))
             return False
         bctx.info("html.done", f"HTML of {result.pages} pages written", "success",
                   duration_ms=(time.perf_counter() - started) * 1000, output=str(result.path), pages=result.pages,
