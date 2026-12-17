@@ -1,6 +1,6 @@
 # Logging
 
-> [Docs](../INDEX.md) › Operations › Logging · Last updated: 2026-12-15
+> [Docs](../INDEX.md) › Operations › Logging · Last updated: 2026-12-17
 
 Every run gets a run ID (`YYYYMMDD-HHMMSS-xxxx`). Every event carries it, plus the book and page where they apply.
 
@@ -49,10 +49,11 @@ The template maps only the fields below (it is `dynamic: false`), so a field it 
 
 | Action | Level | When |
 |---|---|---|
-| `run.start`, `run.finish` | info | Start and end of a run. |
+| `run.start`, `run.finish` | info | Start and end of a run. The task's `run.start` carries `books`, the number of PDFs; `run.finish` carries `exit_code`. Started by ActionHub, the run ID is `ACTIONHUB_RUN_ID` ([CLI › ActionHub](../reference/cli.md#actionhub)). |
 | `run.usage`, `run.crash` | error | Bad usage or config, or an unexpected crash. |
 | `book.start`, `book.done` | info | Start and end of a book, with counts. `book.done` is `failure` if any page failed. |
 | `book.fail`, `book.crash` | error | A book couldn't be processed. |
+| `book.finish` | info | A book is over, its whole-book outputs included (`book.done` comes before them), in extraction and rebuild runs alike. Outcome `success` or `failure`, with `source_pdf`. |
 | `book.page_count` | warning | Extractors returned different page counts. |
 | `extract.pages` | info | One extractor read the book, with duration, pages and characters. |
 | `extract.fail` | error | One extractor failed. Its traceback is logged when the error wasn't expected. |

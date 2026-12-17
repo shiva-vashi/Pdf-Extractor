@@ -42,6 +42,8 @@ def build_parser() -> argparse.ArgumentParser:
                       help="Only rebuild the .html from the book's combined.txt (made first if missing); extract nothing")
     parser.add_argument("-v", "--verbose", action="store_true", help="Debug messages on the console")
     parser.add_argument("-q", "--quiet", action="store_true", help="Console shows only warnings and errors")
+    parser.add_argument("--write-task-manifest", action="store_true",
+                        help="Rewrite task-manifest.json, the tasks ActionHub can run, then exit; extract nothing")
     return parser
 
 

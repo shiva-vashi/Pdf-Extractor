@@ -1,6 +1,6 @@
 # Architecture overview
 
-> [Docs](../INDEX.md) › Architecture · Last updated: 2026-12-15
+> [Docs](../INDEX.md) › Architecture · Last updated: 2026-12-17
 
 ```text
 main.py                     launcher: puts src/ on the path and calls pdf_extractor.main
@@ -8,10 +8,12 @@ pyproject.toml              project metadata and tool settings (pytest, coverage
 src/pdf_extractor/
   main.py                   entry point: arguments, settings, logging, then tasks.run_task(); no processing
   __main__.py               python -m pdf_extractor
-  tasks.py                  the tasks (ExtractBooksTask, RebuildOutputsTask) and the one place they are wired
+  tasks.py                  the tasks (ExtractBooksTask, RebuildOutputsTask), the one place they are wired, and
+                            TASKS, their declarations for ActionHub's task-manifest.json
   cli/                      arguments.py (parser, config overrides, RunRequest), console.py (UTF-8, summary lines)
   services/                 inputs.py (PDFs to read, usage checks), book_outputs.py (combined/docx/pdf outputs),
-                            reporting.py (Reporter protocol), exit_codes.py
+                            reporting.py (Reporter protocol), exit_codes.py, actionhub.py (task manifest and
+                            ActionHub progress events)
   config/                   settings.py: config.json + config.local.json, validated into Settings
   pipeline/                 one book: book.py (process_book), extraction.py, decision.py, ocr_runner.py,
                             manifest.py, summary.py

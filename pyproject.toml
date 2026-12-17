@@ -35,6 +35,10 @@ dev = [
     "ruff>=0.17.6",
     "mypy>=2.4.1",
     "python-docx>=1.2",
+    # tests/test_actionhub_contract.py checks task-manifest.json and the progress events with jsonschema;
+    # rfc3339-validator lets it check the events' date-time.
+    "jsonschema>=4",
+    "rfc3339-validator>=0.1.4",
 ]
 
 [project.scripts]

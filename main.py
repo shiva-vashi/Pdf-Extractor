@@ -13,6 +13,7 @@ Usage:
     python main.py --docx-only                   # only rebuild the .docx from the existing combined.txt
     python main.py book.pdf --html               # also write <book>/<book>.html; print it from a browser to make a PDF
     python main.py --html-only                   # only rebuild the .html from the existing combined.txt
+    python main.py --write-task-manifest         # rewrite task-manifest.json, the tasks ActionHub can run
     python main.py --help                        # Show this help message and exit
 
 Exit code: 0 every page of every book was written, 1 something failed (a book or a page), 2 bad usage or config.

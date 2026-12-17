@@ -269,10 +269,12 @@ def _rotating(path: Path) -> TimedRotatingFileHandler:
     return TimedRotatingFileHandler(path, when="midnight", backupCount=LOG_KEEP_DAYS, encoding="utf-8")
 
 
-def configure_logging(log_dir: Path, run_id: str, verbose: bool = False, quiet: bool = False) -> None:
+def configure_logging(log_dir: Path, run_id: str, verbose: bool = False, quiet: bool = False,
+                      extra_handler: logging.Handler | None = None) -> None:
     """Attach the console and both log files to the extractor's logger. Call once per run.
 
     `quiet` limits the console to warnings and errors. The files always get everything (DEBUG and up).
+    `extra_handler` (ActionHub's progress events) is attached too, before the first event.
     """
     log.setLevel(logging.DEBUG)
     for handler in list(log.handlers):
@@ -288,7 +290,10 @@ def configure_logging(log_dir: Path, run_id: str, verbose: bool = False, quiet: 
     structured = _rotating(log_dir / JSON_FILE)
     structured.setLevel(logging.DEBUG)
     structured.setFormatter(_JsonFormatter(code_version()))
-    for handler in (console, readable, structured):
+    handlers: list[logging.Handler] = [console, readable, structured]
+    if extra_handler is not None:
+        handlers.append(extra_handler)
+    for handler in handlers:
         log.addHandler(handler)
     log.propagate = False
     LogContext(run_id).info("run.start", "run started", log_dir=str(log_dir))

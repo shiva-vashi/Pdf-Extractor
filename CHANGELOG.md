@@ -5,6 +5,14 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- ActionHub, the shared task portal, can run the extractor: `task-manifest.json` lists the tasks `extract`,
+  `rebuild-combined`, `rebuild-docx` and `rebuild-html` with their inputs, generated from `TASKS` in `tasks.py` by
+  the new `--write-task-manifest` flag. Started by ActionHub, a run takes `ACTIONHUB_RUN_ID` as its run ID and
+  writes progress events (one item per book) to `ACTIONHUB_EVENTS_FILE`; without it nothing changes. The contract
+  is copied into `contract/actionhub/`, and `tests/test_actionhub_contract.py` checks it (new dev dependencies
+  `jsonschema` and `rfc3339-validator`). See [CLI › ActionHub](docs/reference/cli.md#actionhub).
+- Log event `book.finish` once a book and its outputs are done; `run.start` now carries `books` and `run.finish`
+  carries `exit_code`. See [Logging](docs/operations/logging.md).
 - `progress_log_percent` in `config.json` (5 by default): each book logs `book.progress` every that percent of its
   pages written, and when its last page is, with the time so far and, while OCR runs, an estimate of the time left.
   It goes to the console, `automation.log` and `events.jsonl`. `0` turns it off. It replaces `ocr.progress`, which

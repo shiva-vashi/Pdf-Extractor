@@ -1,0 +1,312 @@
+{
+  "schema_version": "1",
+  "app": {
+    "name": "Pdf Extractor",
+    "description": "Extracts the text layer of PDF books (OCR for pages without one), one JSON file per page."
+  },
+  "invoke": {
+    "command": [
+      "uv",
+      "run",
+      "python",
+      "main.py"
+    ],
+    "exit_codes": {
+      "0": "succeeded",
+      "1": "failed",
+      "2": "invalid_input"
+    }
+  },
+  "tasks": [
+    {
+      "name": "extract",
+      "description": "Extract each book's text layer (and OCR the pages without one), one JSON file per page, then write the whole-book outputs that are on",
+      "category": "extraction",
+      "argv": [
+        "{path?}"
+      ],
+      "inputs": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A PDF file, or a folder of PDFs (not recursive). Default: input_dir in the config"
+          },
+          "book_id": {
+            "type": "string",
+            "description": "Book folder name, for exactly one PDF. Default: the file name, spaces as _",
+            "x-cli": {
+              "flag": "--book-id"
+            }
+          },
+          "out": {
+            "type": "string",
+            "description": "Output folder. Default: output_dir in the config",
+            "x-cli": {
+              "flag": "--out"
+            }
+          },
+          "log_dir": {
+            "type": "string",
+            "description": "Log folder. Default: log_dir in the config",
+            "x-cli": {
+              "flag": "--log-dir"
+            }
+          },
+          "config": {
+            "type": "string",
+            "description": "Config file to use instead of config.json; config.local.json is still read",
+            "x-cli": {
+              "flag": "--config"
+            }
+          },
+          "llm": {
+            "type": "boolean",
+            "description": "Turn the LLM chooser on for this run. Default: llm.enabled in the config",
+            "default": false,
+            "x-cli": {
+              "flag": "--llm",
+              "kind": "switch"
+            }
+          },
+          "no_llm": {
+            "type": "boolean",
+            "description": "Turn the LLM chooser off for this run",
+            "default": false,
+            "x-cli": {
+              "flag": "--no-llm",
+              "kind": "switch"
+            }
+          },
+          "combine": {
+            "type": "boolean",
+            "description": "Write combined.txt for this run. Default: combine.enabled in the config",
+            "default": false,
+            "x-cli": {
+              "flag": "--combine",
+              "kind": "switch"
+            }
+          },
+          "no_combine": {
+            "type": "boolean",
+            "description": "Don't write combined.txt for this run",
+            "default": false,
+            "x-cli": {
+              "flag": "--no-combine",
+              "kind": "switch"
+            }
+          },
+          "docx": {
+            "type": "boolean",
+            "description": "Write <book>.docx for this run. Default: docx.enabled in the config",
+            "default": false,
+            "x-cli": {
+              "flag": "--docx",
+              "kind": "switch"
+            }
+          },
+          "no_docx": {
+            "type": "boolean",
+            "description": "Don't write the .docx for this run",
+            "default": false,
+            "x-cli": {
+              "flag": "--no-docx",
+              "kind": "switch"
+            }
+          },
+          "html": {
+            "type": "boolean",
+            "description": "Write <book>.html for this run. Default: html.enabled in the config",
+            "default": false,
+            "x-cli": {
+              "flag": "--html",
+              "kind": "switch"
+            }
+          },
+          "no_html": {
+            "type": "boolean",
+            "description": "Don't write the .html for this run",
+            "default": false,
+            "x-cli": {
+              "flag": "--no-html",
+              "kind": "switch"
+            }
+          }
+        },
+        "x-rules": [
+          "Set at most one of llm and no_llm, of combine and no_combine, of docx and no_docx, and of html and no_html.",
+          "book_id needs path to name exactly one PDF."
+        ]
+      },
+      "exclusive": true
+    },
+    {
+      "name": "rebuild-combined",
+      "description": "Rebuild each book's combined.txt from the page files an earlier run wrote; extract nothing",
+      "category": "outputs",
+      "argv": [
+        "--combine-only",
+        "{path?}"
+      ],
+      "inputs": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A PDF file, or a folder of PDFs (not recursive). Default: input_dir in the config"
+          },
+          "book_id": {
+            "type": "string",
+            "description": "Book folder name, for exactly one PDF. Default: the file name, spaces as _",
+            "x-cli": {
+              "flag": "--book-id"
+            }
+          },
+          "out": {
+            "type": "string",
+            "description": "Output folder. Default: output_dir in the config",
+            "x-cli": {
+              "flag": "--out"
+            }
+          },
+          "log_dir": {
+            "type": "string",
+            "description": "Log folder. Default: log_dir in the config",
+            "x-cli": {
+              "flag": "--log-dir"
+            }
+          },
+          "config": {
+            "type": "string",
+            "description": "Config file to use instead of config.json; config.local.json is still read",
+            "x-cli": {
+              "flag": "--config"
+            }
+          }
+        },
+        "x-rules": [
+          "book_id needs path to name exactly one PDF."
+        ]
+      },
+      "exclusive": true
+    },
+    {
+      "name": "rebuild-docx",
+      "description": "Rebuild each book's .docx from its combined.txt (made first if missing), keeping edits made to it; extract nothing",
+      "category": "outputs",
+      "argv": [
+        "--docx-only",
+        "{path?}"
+      ],
+      "inputs": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A PDF file, or a folder of PDFs (not recursive). Default: input_dir in the config"
+          },
+          "book_id": {
+            "type": "string",
+            "description": "Book folder name, for exactly one PDF. Default: the file name, spaces as _",
+            "x-cli": {
+              "flag": "--book-id"
+            }
+          },
+          "out": {
+            "type": "string",
+            "description": "Output folder. Default: output_dir in the config",
+            "x-cli": {
+              "flag": "--out"
+            }
+          },
+          "log_dir": {
+            "type": "string",
+            "description": "Log folder. Default: log_dir in the config",
+            "x-cli": {
+              "flag": "--log-dir"
+            }
+          },
+          "config": {
+            "type": "string",
+            "description": "Config file to use instead of config.json; config.local.json is still read",
+            "x-cli": {
+              "flag": "--config"
+            }
+          },
+          "rebuild_combined": {
+            "type": "boolean",
+            "description": "Rebuild combined.txt from the page files first",
+            "default": false,
+            "x-cli": {
+              "flag": "--combine-only",
+              "kind": "switch"
+            }
+          }
+        },
+        "x-rules": [
+          "book_id needs path to name exactly one PDF."
+        ]
+      },
+      "exclusive": true
+    },
+    {
+      "name": "rebuild-html",
+      "description": "Rebuild each book's .html from its combined.txt (made first if missing), keeping edits made to it; extract nothing",
+      "category": "outputs",
+      "argv": [
+        "--html-only",
+        "{path?}"
+      ],
+      "inputs": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A PDF file, or a folder of PDFs (not recursive). Default: input_dir in the config"
+          },
+          "book_id": {
+            "type": "string",
+            "description": "Book folder name, for exactly one PDF. Default: the file name, spaces as _",
+            "x-cli": {
+              "flag": "--book-id"
+            }
+          },
+          "out": {
+            "type": "string",
+            "description": "Output folder. Default: output_dir in the config",
+            "x-cli": {
+              "flag": "--out"
+            }
+          },
+          "log_dir": {
+            "type": "string",
+            "description": "Log folder. Default: log_dir in the config",
+            "x-cli": {
+              "flag": "--log-dir"
+            }
+          },
+          "config": {
+            "type": "string",
+            "description": "Config file to use instead of config.json; config.local.json is still read",
+            "x-cli": {
+              "flag": "--config"
+            }
+          },
+          "rebuild_combined": {
+            "type": "boolean",
+            "description": "Rebuild combined.txt from the page files first",
+            "default": false,
+            "x-cli": {
+              "flag": "--combine-only",
+              "kind": "switch"
+            }
+          }
+        },
+        "x-rules": [
+          "book_id needs path to name exactly one PDF."
+        ]
+      },
+      "exclusive": true
+    }
+  ]
+}
